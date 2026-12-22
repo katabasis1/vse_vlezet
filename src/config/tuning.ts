@@ -192,6 +192,32 @@ export const JUICE = {
   resultDelayMs: 350,
 } as const;
 
+/**
+ * Tutorial hand on levels 1–3 (docs/features/tutorial-hand.md, D-029). All STARTING; tests: playtest 1 and 3 (§6).
+ * Phase lengths: §2.3; each fail direction: §7.
+ */
+export const TUTORIAL = {
+  /** STARTING. First visit: the hand after this long. Fail: novices start before it → less; experienced players see it → more. */
+  startDelayMs: 600,
+  /** STARTING. Shown again after this long without an action. Fail: "the hand is in the way" → 8000; silent stuck players → 3500. */
+  idleMs: 5000,
+  /** STARTING. Drag cycle, 3000 ms. Fail: a viewer cannot tell from where to where in one cycle → moveMs 1200; boring → 700. */
+  drag: { appearMs: 250, pressMs: 200, moveMs: 900, holdMs: 300, releaseMs: 200, fadeMs: 250, gapMs: 900 },
+  /** STARTING. Tap cycle, 2000 ms. Fail: the tap is not noticed → holdMs 600. */
+  tap: { appearMs: 250, pressMs: 150, releaseMs: 150, turnMs: 250, holdMs: 300, fadeMs: 250, gapMs: 650 },
+  /**
+   * STARTING. Height of the hand picture: handCells of a cell within [handMinPx, handMaxPx] CSS px. The picture is
+   * handMaxPx × SCREEN.maxDpr tall (tools/art/hand.py). Fail: it covers a 1×1 item on 320×568 → handCells 1.0.
+   */
+  handCells: 1.2,
+  handMinPx: 56,
+  handMaxPx: 96,
+  /** STARTING. A pressed finger squeezes the hand to this. Fail: the press is not seen from the side → 0.75. */
+  pressScale: 0.85,
+  /** STARTING. Opacity of the item's copy. Fail: taken for the real item → 0.4. */
+  phantomAlpha: 0.55,
+} as const;
+
 /** Art pipeline. */
 export const ART = {
   /** STARTING. Source art pixels per cell. Test: sharpness at DPR 3, texture memory on low-end Android. Fail → 96. */
