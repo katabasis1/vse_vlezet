@@ -1,34 +1,43 @@
 # ub-mode quality gates with the real tools (unclebob/crapper, dryer, mutator).
 # They need pip + tree-sitter, which the agent sandbox cannot install, so they run here.
 # Not blocking until the first green run on GitHub (DECISIONS D-016); then remove continue-on-error.
+# Every tool runs even when the one before failed; a failure leaves an annotation with its last lines,
+# readable without a GitHub login (tools/ci-step.ts, docs/RELEASE.md §4).
 name: Quality (ub-mode)
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   quality:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: bun install
       - name: Local lever (same gates as sandbox-checkpoint.sh)
-        run: bun run quality
+        run: bun tools/ci-step.ts "local lever" -- bun run quality
       - name: Fetch unclebob tools
+        if: ${{ !cancelled() }}
         run: |
           git clone --depth 1 https://github.com/unclebob/crapper ../crapper
           git clone --depth 1 https://github.com/unclebob/dryer ../dryer
           git clone --depth 1 https://github.com/unclebob/mutator ../mutator
       - name: crapper (CRAP < 10)
-        run: ../crapper/crapper --threshold 10 src
+        if: ${{ !cancelled() }}
+        run: bun tools/ci-step.ts crapper -- ../crapper/crapper --threshold 10 src
       - name: dryer (similarity < 0.8)
-        run: ../dryer/dryer --threshold 0.8 src
+        if: ${{ !cancelled() }}
+        run: bun tools/ci-step.ts dryer -- ../dryer/dryer --threshold 0.8 src
       - name: mutator (src/core)
-        run: ../mutator/mutator src/core
+        if: ${{ !cancelled() }}
+        run: bun tools/ci-step.ts mutator -- ../mutator/mutator src/core

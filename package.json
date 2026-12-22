@@ -1,6 +1,6 @@
 {
   "name": "vse-vlezet",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Cozy packing puzzle for Yandex Games (Phaser 4 + TypeScript + Bun)",
   "type": "module",

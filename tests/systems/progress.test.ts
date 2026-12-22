@@ -10,6 +10,15 @@ describe("progress between sessions (docs/features/platform.md §2.5)", () => {
     expect(new Progress(EMPTY_SAVE, IDS, () => undefined).startIndex()).toBe(0);
   });
 
+  test("a level asked by the address (?level=N) wins over the save and writes nothing", () => {
+    const written: SaveData[] = [];
+    const p = new Progress({ v: 1, level: "c1-l02", best: {} }, IDS, (s) => written.push(s));
+    expect(p.startIndex(2)).toBe(2);
+    expect(p.startIndex(0)).toBe(0);
+    expect(p.startIndex(undefined)).toBe(1);
+    expect(written).toEqual([]);
+  });
+
   test("a win is written at once, with the next level; after the last level comes the first", () => {
     const written: SaveData[] = [];
     const p = new Progress(EMPTY_SAVE, IDS, (s) => written.push(s));

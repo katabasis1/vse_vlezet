@@ -13,9 +13,9 @@ export class Progress {
     return this.save;
   }
 
-  /** Where this session starts. */
-  startIndex(): number {
-    return startIndex(this.save, this.ids);
+  /** Where this session starts: the level asked by the address (`?level=N`, web build) if any, else the save's. */
+  startIndex(asked?: number): number {
+    return asked ?? startIndex(this.save, this.ids);
   }
 
   /** Level `index` has never been won: the tutorial hand comes at once (docs/features/tutorial-hand.md §2.2). */

@@ -15,7 +15,7 @@ import { EventBus, type GameEvents, type ReturnWhy } from "../ecs/events";
 import { Systems } from "../ecs/systems";
 import { type Entity, World } from "../ecs/world";
 import type { Platform } from "../platform";
-import { nextLevel } from "../systems/flow";
+import { askedLevel, nextLevel } from "../systems/flow";
 import { ghostCells } from "../systems/ghost";
 import { Hand } from "../systems/hand";
 import type { PauseReason, PlayState } from "../systems/play";
@@ -79,6 +79,8 @@ export class LevelScene extends Phaser.Scene {
   /** The tutorial hand (docs/features/tutorial-hand.md); none on a level that teaches nothing by hand. */
   private tutor: Tutor | undefined;
   private coachView: CoachView | undefined;
+  /** `?level=N` on the web build (docs/RELEASE.md): where the first start goes instead of the save. */
+  private readonly asked = askedLevel(location.search, __TARGET__, chapter.levels.length);
 
   constructor(services: LevelServices) {
     super("Level");
@@ -87,9 +89,9 @@ export class LevelScene extends Phaser.Scene {
     this.progress = new Progress(services.save, chapter.levels.map((l) => l.id), (save) => void services.platform.save(save));
   }
 
-  /** No index (the first start of the game): the level the save says. */
+  /** No index (the first start of the game): `?level=N` if asked, else the level the save says. */
   init(data: { index?: number }): void {
-    this.index = data.index ?? this.progress.startIndex();
+    this.index = data.index ?? this.progress.startIndex(this.asked);
     this.result = undefined;
   }
 
