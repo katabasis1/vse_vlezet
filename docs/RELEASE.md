@@ -46,6 +46,10 @@ tree-sitter). Пока не блокирует сборку (D-016). Кажды�
 сообщение `::error` и в сводку запуска. Где читать: **Actions → Quality (ub-mode) → нужный запуск**, блок
 «Annotations» внизу страницы.
 
+Без входа те же сообщения отдаёт API: `https://api.github.com/repos/katabasis1/vse_vlezet/actions/runs/<run>/jobs`
+(id задачи и итог каждого шага), затем `https://api.github.com/repos/katabasis1/vse_vlezet/check-runs/<job>/annotations`.
+Агент читает их веб-инструментом. Так нашлась причина D-032: `tree-sitter-language-pack` 2.0 убрал `download()`.
+
 ## 5. Чек-лист в браузере
 
 Открыть Pages на телефоне и на компьютере. Пройти по порядку, отмечать, что не так, с адресом и моделью телефона.
