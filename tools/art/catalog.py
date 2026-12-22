@@ -1,18 +1,18 @@
 """Item shapes and art numbers for the Python art tools, read from the TypeScript source of truth.
-src/config/items.ts (shapes), src/config/assets.ts (buttons) and src/config/tuning.ts (ART, COLORS, HUD, JUICE…) stay the only places these live (ub-mode: one decision, one place)."""
+src/config/items.ts (shapes), src/config/assets.ts (buttons, hand) and src/config/tuning.ts (ART, COLORS, HUD, JUICE…) stay the only places these live (ub-mode: one decision, one place)."""
 import json
 import re
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-_JS = ('import {ITEMS} from "./src/config/items.ts"; import {BUTTONS} from "./src/config/assets.ts"; '
-       'import {ART, COLORS, DRAW, HUD, JUICE, SCREEN} from "./src/config/tuning.ts"; '
-       'console.log(JSON.stringify({ITEMS, BUTTONS, ART, COLORS, DRAW, HUD, JUICE, SCREEN}))')
+_JS = ('import {ITEMS} from "./src/config/items.ts"; import {BUTTONS, HAND_ART} from "./src/config/assets.ts"; '
+       'import {ART, COLORS, DRAW, HUD, JUICE, SCREEN, TUTORIAL} from "./src/config/tuning.ts"; '
+       'console.log(JSON.stringify({ITEMS, BUTTONS, HAND_ART, ART, COLORS, DRAW, HUD, JUICE, SCREEN, TUTORIAL}))')
 
 
 def numbers():
-    """ITEMS, BUTTONS, ART, COLORS, DRAW, HUD, JUICE and SCREEN from the TypeScript config, as plain JSON."""
+    """ITEMS, BUTTONS, HAND_ART, ART, COLORS, DRAW, HUD, JUICE, SCREEN and TUTORIAL from the TypeScript config, as plain JSON."""
     out = subprocess.run(["bun", "-e", _JS], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     return json.loads(out)
 

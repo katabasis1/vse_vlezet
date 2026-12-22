@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
-import { BUTTONS, FLOOR_ART, FRAME_ART, FRAME_KINDS, ITEM_ART, buttonArtUrl, buttonKey, buttonLook, frameKey, frameLook } from "../../src/config/assets";
+import { readFileSync, readdirSync } from "node:fs";
+import { BUTTONS, FLOOR_ART, FRAME_ART, FRAME_KINDS, HAND_ART, ITEM_ART, buttonArtUrl, buttonKey, buttonLook, frameKey, frameLook } from "../../src/config/assets";
 import { ITEMS } from "../../src/config/items";
-import { ART, HUD, SCREEN } from "../../src/config/tuning";
+import { ART, HUD, SCREEN, TUTORIAL } from "../../src/config/tuning";
 import { CONTAINER_KINDS } from "../../src/core/level";
 
 const DIR = "public/assets/items";
@@ -57,3 +57,34 @@ describe("asset manifest (src/config/assets.ts)", () => {
     expect(ART.buttonPx).toBeGreaterThanOrEqual(HUD.buttonCssPx * SCREEN.maxDpr);
   });
 });
+
+describe("tutorial hand picture (docs/features/tutorial-hand.md §2.3, written by tools/art/hand.py)", () => {
+  test("is on disk under its URL, with its own key", () => {
+    const slash = HAND_ART.url.lastIndexOf("/");
+    expect(readdirSync(`public/${HAND_ART.url.slice(0, slash)}`)).toContain(HAND_ART.url.slice(slash + 1));
+    expect([FLOOR_ART.key, frameKey("box"), ...BUTTONS.map(buttonKey)]).not.toContain(HAND_ART.key);
+  });
+
+  test("the touch point is the fingertip: inside the picture, near its top, left of the middle (the hand lies below-right)", () => {
+    expect(HAND_ART.tip.x).toBeGreaterThan(0);
+    expect(HAND_ART.tip.x).toBeLessThan(0.5);
+    expect(HAND_ART.tip.y).toBeGreaterThan(0);
+    expect(HAND_ART.tip.y).toBeLessThanOrEqual(0.2);
+  });
+
+  test("is only ever scaled down: the picture is TUTORIAL.handMaxPx tall at the highest device ratio", () => {
+    expect(webpSize(readFileSync(`public/${HAND_ART.url}`)).h).toBe(TUTORIAL.handMaxPx * SCREEN.maxDpr);
+  });
+});
+
+/** Width and height from a WebP header (VP8X extended, VP8L lossless or VP8 lossy). */
+function webpSize(b: Uint8Array): { w: number; h: number } {
+  const kind = String.fromCharCode(...b.slice(12, 16));
+  const le = (o: number, n: number) => b.slice(o, o + n).reduceRight((v, x) => v * 256 + x, 0);
+  if (kind === "VP8X") return { w: le(24, 3) + 1, h: le(27, 3) + 1 };
+  if (kind === "VP8L") {
+    const bits = le(21, 4);
+    return { w: (bits & 0x3fff) + 1, h: ((bits >> 14) & 0x3fff) + 1 };
+  }
+  return { w: le(26, 2) & 0x3fff, h: le(28, 2) & 0x3fff };
+}

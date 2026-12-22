@@ -1,5 +1,6 @@
 import { CONTAINER_KINDS, type ContainerKind } from "../core/level";
 import frames from "./frames.json";
+import hand from "./hand.json";
 
 /**
  * Item pictures in public/assets/items/<id>.webp, written by tools/art/ingest.py (art/ASSETS.md).
@@ -64,3 +65,10 @@ export const buttonKey = (id: ButtonId): string => `button:${id}`;
 export function buttonLook(id: ButtonId, loaded: (key: string) => boolean): string | undefined {
   return loaded(buttonKey(id)) ? buttonKey(id) : undefined;
 }
+
+/**
+ * Tutorial hand (docs/features/tutorial-hand.md §2.3): public/assets/hand/point.webp and its touch point `tip` (the
+ * middle of the fingertip) as shares of the picture, both written by tools/art/hand.py. Not loaded → the engine draws
+ * a touch circle there.
+ */
+export const HAND_ART = { key: "hand:point", url: "assets/hand/point.webp", tip: hand.tip } as const;
