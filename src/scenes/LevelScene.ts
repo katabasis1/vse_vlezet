@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import c1 from "../../levels/c1.json";
 import { Footprint } from "../components/footprint";
-import { BUTTONS, buttonArtUrl, buttonKey, FLOOR_ART, FRAME_KINDS, type FrameLook, ITEM_ART, frameArtUrl, frameKey, frameLook, itemArtUrl } from "../config/assets";
+import { FLOOR_ART, type FrameLook, frameLook, HAND_ART, itemKey, LEVEL_PICTURES } from "../config/assets";
 import { ITEMS } from "../config/items";
 import { COLORS, JUICE, PALETTE } from "../config/tuning";
 import { Catalog } from "../core/catalog";
@@ -26,11 +26,13 @@ import { type PointerAt, type PointerDown, Pointers } from "../systems/pointers"
 import { cwAngle, type Pose, poseOf, shake, turnAround } from "../systems/pose";
 import { Progress } from "../systems/progress";
 import type { ScreenSpec } from "../systems/screen";
+import { type Tutor, tutorFor } from "../systems/tutor";
 import { drawBoard, drawFloor } from "../view/BoardView";
 import { roundButton } from "../view/Buttons";
+import { CoachView } from "../view/CoachView";
 import { DEPTH } from "../view/draw";
 import { GhostView } from "../view/GhostView";
-import { ItemView, View } from "../view/ItemView";
+import { type ItemLook, ItemView, View } from "../view/ItemView";
 import { closeLid } from "../view/LidView";
 import { hideHtmlLoader } from "../view/loader";
 import { showResult } from "../view/ResultView";
@@ -40,7 +42,6 @@ const catalog = new Catalog(ITEMS);
 const chapter = parseChapter(c1, catalog);
 /** Temporary item colours until S1.5 art, by catalog order (ART_BIBLE §3). */
 const STUB_COLORS = [PALETTE.coral, PALETTE.mint, PALETTE.sunflower, PALETTE.sky, PALETTE.teal, PALETTE.berry];
-const itemKey = (id: string) => `item:${id}`;
 const now = () => performance.now();
 
 /** What the level scene gets from main.ts (docs/features/platform.md §2.3, §2.5). */
@@ -75,6 +76,9 @@ export class LevelScene extends Phaser.Scene {
   /** Lives as long as the scene object: a restart keeps it. */
   private readonly progress: Progress;
   private offPause: () => void = () => undefined;
+  /** The tutorial hand (docs/features/tutorial-hand.md); none on a level that teaches nothing by hand. */
+  private tutor: Tutor | undefined;
+  private coachView: CoachView | undefined;
 
   constructor(services: LevelServices) {
     super("Level");
@@ -91,10 +95,7 @@ export class LevelScene extends Phaser.Scene {
 
   /** Pictures load once per game; a restart finds them in the texture cache (loading a key again only warns). */
   preload(): void {
-    ITEM_ART.filter((id) => !this.textures.exists(itemKey(id))).forEach((id) => this.load.image(itemKey(id), itemArtUrl(id)));
-    FRAME_KINDS.filter((k) => !this.textures.exists(frameKey(k))).forEach((k) => this.load.image(frameKey(k), frameArtUrl(k)));
-    if (!this.textures.exists(FLOOR_ART.key)) this.load.image(FLOOR_ART.key, FLOOR_ART.url);
-    BUTTONS.filter((id) => !this.textures.exists(buttonKey(id))).forEach((id) => this.load.image(buttonKey(id), buttonArtUrl(id)));
+    LEVEL_PICTURES.filter((p) => !this.textures.exists(p.key)).forEach((p) => this.load.image(p.key, p.url));
   }
 
   create(): void {
@@ -107,6 +108,7 @@ export class LevelScene extends Phaser.Scene {
     this.systems = new Systems();
     this.systems.add({ name: "hand-clock", phase: "input", update: () => this.hand.tick(now()) });
     this.systems.add({ name: "item-render", phase: "view", update: () => this.world.query(View).forEach((e) => this.renderEntity(e)) });
+    this.addTutor();
     this.build();
     this.listen();
     this.bus.emit("level:loaded", { levelId: level.id });
@@ -119,6 +121,16 @@ export class LevelScene extends Phaser.Scene {
 
   override update(_time: number, deltaMs: number): void {
     this.systems.update(deltaMs);
+  }
+
+  /** Levels 1–3 teach by hand: the hand comes at once on a level never won, else only after idling (§2.2). */
+  private addTutor(): void {
+    this.tutor = tutorFor(this.session.puzzle, this.progress.isNew(this.index));
+    const tutor = this.tutor;
+    if (!tutor) return;
+    tutor.listen(this.bus);
+    this.systems.add({ name: "coach-clock", phase: "logic", update: (dt) => this.tickTutor(tutor, dt) });
+    this.systems.add({ name: "coach-render", phase: "view", update: () => this.renderTutor(tutor) });
   }
 
   // ---- building and rebuilding (resize) ----
@@ -157,6 +169,7 @@ export class LevelScene extends Phaser.Scene {
     this.world = new World();
     this.views = puzzle.items.map((it) => this.spawnItem(it.idx));
     this.top = DEPTH.items + this.views.length;
+    this.coachView = this.tutor && this.coachViewFor(this.tutor.lesson.idx);
     this.built = [
       ...drawFloor(this, this.spec, this.layout, this.textureIfLoaded(FLOOR_ART.key)),
       ...drawBoard(this, this.layout, puzzle, (id) => this.textureOf(id), this.frameOf(puzzle)),
@@ -166,14 +179,22 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private spawnItem(idx: number): ItemView {
-    const it = this.session.puzzle.get(idx);
-    const look = { cells: it.def.cells, texture: this.textureOf(it.def.id), color: stubColor(it.def.id) };
-    const view = new ItemView(this, idx, look, this.layout.board.cellPx, this.target(idx, 0), this.hand.restScale(idx));
+    const view = new ItemView(this, idx, this.lookOf(idx), this.layout.board.cellPx, this.target(idx, 0), this.hand.restScale(idx));
     view.root.setDepth(DEPTH.items + idx);
     const e = this.world.spawn();
     this.world.add(e, Footprint, { idx });
     this.world.add(e, View, view);
     return view;
+  }
+
+  /** The tutorial hand with its copy of the lesson item, built for this layout; no hand picture → a touch circle. */
+  private coachViewFor(idx: number): CoachView {
+    return new CoachView(this, this.layout.board, idx, this.lookOf(idx), this.textureIfLoaded(HAND_ART.key));
+  }
+
+  private lookOf(idx: number): ItemLook {
+    const def = this.session.puzzle.get(idx).def;
+    return { cells: def.cells, texture: this.textureOf(def.id), color: stubColor(def.id) };
   }
 
   /** The loaded picture of a catalog item, if it has one (src/config/assets.ts). */
@@ -203,6 +224,7 @@ export class LevelScene extends Phaser.Scene {
     this.teardown();
     this.build();
     for (const view of this.views) this.hand.tweenEnd(view.idx);
+    this.tutor?.rewind();
     if (this.result) this.showResult(this.result);
   }
 
@@ -228,15 +250,22 @@ export class LevelScene extends Phaser.Scene {
     bus.on("history:undo", () => this.snapAll());
     bus.on("history:reset", () => this.snapAll());
     bus.on("level:complete", (e) => this.onWin(e));
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => this.pointers.down(this.pointerDown(p)));
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
+      this.tutor?.press();
+      this.pointers.down(this.pointerDown(p));
+    });
     this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => this.pointers.move(this.pointerAt(p)));
     this.input.on(Phaser.Input.Events.POINTER_UP, (p: Phaser.Input.Pointer) => this.pointers.up(this.pointerAt(p)));
     this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, (p: Phaser.Input.Pointer) => this.pointers.up(this.pointerAt(p)));
     this.input.on(Phaser.Input.Events.POINTER_WHEEL, (p: Phaser.Input.Pointer) => {
+      this.tutor?.press();
       const at = this.pointerAt(p);
       this.hand.turnAt(at.x, at.y);
     });
-    this.input.keyboard?.on("keydown-R", () => this.hand.turn());
+    this.input.keyboard?.on("keydown-R", () => {
+      this.tutor?.press();
+      this.hand.turn();
+    });
     this.game.events.on(Phaser.Core.Events.BLUR, this.letGo, this);
     this.game.events.on(SCREEN_CHANGED, this.onScreen, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdown, this);
@@ -387,6 +416,17 @@ export class LevelScene extends Phaser.Scene {
   }
 
   // ---- per frame ----
+
+  /** The lesson clock stands while the game is paused: neither the demo nor the idle count runs (§2.2). */
+  private tickTutor(tutor: Tutor, dtMs: number): void {
+    if (!this.play.paused) tutor.tick(dtMs, (idx) => this.hand.state(idx));
+  }
+
+  /** The lesson item's home and size now: it may have turned in the tray since the last frame. */
+  private renderTutor(tutor: Tutor): void {
+    const idx = tutor.lesson.idx;
+    this.coachView?.render(tutor.shown, tutor.frame(), () => tutor.way(this.layout.board, this.hand.home(idx), this.hand.restScale(idx)));
+  }
 
   private renderEntity(e: Entity): void {
     const v = this.world.get(e, View);

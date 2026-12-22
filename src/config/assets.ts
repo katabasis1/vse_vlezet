@@ -12,6 +12,7 @@ export const ITEM_ART: readonly string[] = [
 ];
 
 export const itemArtUrl = (id: string): string => `assets/items/${id}.webp`;
+export const itemKey = (id: string): string => `item:${id}`;
 
 /** The floor tile in public/, written by tools/art/floor.py (docs/features/floor.md); until it loads the camera shows COLORS.floor. */
 export const FLOOR_ART = { key: "floor:wood", url: "assets/floor/wood.webp" } as const;
@@ -72,3 +73,18 @@ export function buttonLook(id: ButtonId, loaded: (key: string) => boolean): stri
  * a touch circle there.
  */
 export const HAND_ART = { key: "hand:point", url: "assets/hand/point.webp", tip: hand.tip } as const;
+
+/** A picture the level scene loads: its texture key and its URL under public/. */
+export interface Picture {
+  readonly key: string;
+  readonly url: string;
+}
+
+/** Every picture of the level scene, each key once: items, container frames, floor, buttons, the tutorial hand. */
+export const LEVEL_PICTURES: readonly Picture[] = [
+  ...ITEM_ART.map((id) => ({ key: itemKey(id), url: itemArtUrl(id) })),
+  ...FRAME_KINDS.map((k) => ({ key: frameKey(k), url: frameArtUrl(k) })),
+  { key: FLOOR_ART.key, url: FLOOR_ART.url },
+  ...BUTTONS.map((id) => ({ key: buttonKey(id), url: buttonArtUrl(id) })),
+  { key: HAND_ART.key, url: HAND_ART.url },
+];

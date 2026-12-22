@@ -25,4 +25,12 @@ describe("progress between sessions (docs/features/platform.md §2.5)", () => {
     new Progress(EMPTY_SAVE, IDS, (s) => written.push(s)).win(7, 3);
     expect(written).toEqual([]);
   });
+
+  test("a level is new until it is won once: only then does the tutorial hand come at once (tutorial-hand.md §2.2)", () => {
+    const p = new Progress({ v: 1, level: "c1-l02", best: { "c1-l01": 1 } }, IDS, () => undefined);
+    expect([p.isNew(0), p.isNew(1), p.isNew(2)]).toEqual([false, true, true]);
+    p.win(1, 2);
+    expect(p.isNew(1)).toBe(false);
+    expect(p.isNew(7)).toBe(false);
+  });
 });

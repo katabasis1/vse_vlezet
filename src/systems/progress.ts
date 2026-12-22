@@ -18,6 +18,12 @@ export class Progress {
     return startIndex(this.save, this.ids);
   }
 
+  /** Level `index` has never been won: the tutorial hand comes at once (docs/features/tutorial-hand.md §2.2). */
+  isNew(index: number): boolean {
+    const id = this.ids[index];
+    return id !== undefined && this.save.best[id] === undefined;
+  }
+
   /** Level `index` is packed with `stars`: remember it and write at once (before the result screen). */
   win(index: number, stars: number): void {
     const id = this.ids[index];

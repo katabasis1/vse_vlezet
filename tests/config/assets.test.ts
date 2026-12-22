@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { BUTTONS, FLOOR_ART, FRAME_ART, FRAME_KINDS, HAND_ART, ITEM_ART, buttonArtUrl, buttonKey, buttonLook, frameKey, frameLook } from "../../src/config/assets";
+import { BUTTONS, FLOOR_ART, FRAME_ART, FRAME_KINDS, HAND_ART, ITEM_ART, LEVEL_PICTURES, buttonArtUrl, buttonKey, buttonLook, frameKey, frameLook, itemKey } from "../../src/config/assets";
 import { ITEMS } from "../../src/config/items";
 import { ART, HUD, SCREEN, TUTORIAL } from "../../src/config/tuning";
 import { CONTAINER_KINDS } from "../../src/core/level";
@@ -31,6 +31,14 @@ describe("asset manifest (src/config/assets.ts)", () => {
     expect(frameLook("suitcase", loaded, FRAME_ART)).toEqual({ key: frameKey("suitcase"), slices: FRAME_ART.suitcase! });
     expect(frameLook("box", loaded, FRAME_ART)).toBeUndefined();
     expect(frameLook("suitcase", () => true, {})).toBeUndefined();
+  });
+
+  test("the level scene loads every picture once, each from a file on disk, the tutorial hand included", () => {
+    const keys = LEVEL_PICTURES.map((p) => p.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const key of [itemKey("mitten"), frameKey("suitcase"), FLOOR_ART.key, buttonKey("undo"), HAND_ART.key]) expect(keys).toContain(key);
+    expect(keys).toHaveLength(ITEM_ART.length + FRAME_KINDS.length + 1 + BUTTONS.length + 1);
+    for (const p of LEVEL_PICTURES) expect(readFileSync(`public/${p.url}`).length).toBeGreaterThan(0);
   });
 
   test("the floor tile (written by tools/art/floor.py) is on disk under its URL, with its own key", () => {
