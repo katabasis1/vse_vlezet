@@ -1,0 +1,18 @@
+{
+  "box": {
+    "left": 36,
+    "right": 36,
+    "top": 35,
+    "bottom": 36,
+    "tileX": false,
+    "tileY": false
+  },
+  "suitcase": {
+    "left": 36,
+    "right": 61,
+    "top": 37,
+    "bottom": 63,
+    "tileX": true,
+    "tileY": true
+  }
+}

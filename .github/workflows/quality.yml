@@ -1,0 +1,34 @@
+# ub-mode quality gates with the real tools (unclebob/crapper, dryer, mutator).
+# They need pip + tree-sitter, which the agent sandbox cannot install, so they run here.
+# Not blocking until the first green run on GitHub (DECISIONS D-016); then remove continue-on-error.
+name: Quality (ub-mode)
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: bun install
+      - name: Local lever (same gates as sandbox-checkpoint.sh)
+        run: bun run quality
+      - name: Fetch unclebob tools
+        run: |
+          git clone --depth 1 https://github.com/unclebob/crapper ../crapper
+          git clone --depth 1 https://github.com/unclebob/dryer ../dryer
+          git clone --depth 1 https://github.com/unclebob/mutator ../mutator
+      - name: crapper (CRAP < 10)
+        run: ../crapper/crapper --threshold 10 src
+      - name: dryer (similarity < 0.8)
+        run: ../dryer/dryer --threshold 0.8 src
+      - name: mutator (src/core)
+        run: ../mutator/mutator src/core

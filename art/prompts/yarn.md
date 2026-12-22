@@ -1,0 +1,29 @@
+---
+id: yarn
+title: Клубок
+real: 9x9
+subject: a round ball of sky-blue yarn with clearly visible wound strands drawn as smooth vector curves and one short loose end curling on top
+footprint: one single square cell
+---
+
+# yarn · Клубок
+
+Форма `X`, 1×1.
+
+## Промпт
+
+```
+Single game item for a cozy casual mobile puzzle game, "vector toy" style: a crisp bold vector silhouette with a thin, even, warm dark-brown outline around the whole object; smooth soft matte gradient shading, gentle light from the top left and one soft highlight. No noise, no paper grain, no fabric fuzz, no photo texture. Warm cheerful palette: cream, coral, mint, sunflower yellow, sky blue, warm brown.
+
+SUBJECT: a round ball of sky-blue yarn with clearly visible wound strands drawn as smooth vector curves and one short loose end curling on top
+
+VIEW: strictly top-down orthographic, the camera looks straight down at the object lying flat on a table. No perspective, no side view, no three-quarter view.
+FOOTPRINT: the object lies inside a 1 by 1 frame (one single square cell). PROPORTIONS: keep the real proportions of the real object; never stretch it, fatten it or enlarge any part to fill the frame, empty space in the frame is fine.
+BACKGROUND: transparent background (PNG with alpha). If transparency is not possible, a solid flat magenta #FF00FF background with no gradient.
+No cast shadow, no drop shadow, no floor, no other objects, no text, no letters, no numbers, no watermark.
+```
+
+## Чек-лист предмета
+
+- [ ] Нитки намотки видны на 270 px.
+- [ ] Свободный конец не выходит за клетку.

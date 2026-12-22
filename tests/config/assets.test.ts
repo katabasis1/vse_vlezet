@@ -1,0 +1,59 @@
+import { describe, expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
+import { BUTTONS, FLOOR_ART, FRAME_ART, FRAME_KINDS, ITEM_ART, buttonArtUrl, buttonKey, buttonLook, frameKey, frameLook } from "../../src/config/assets";
+import { ITEMS } from "../../src/config/items";
+import { ART, HUD, SCREEN } from "../../src/config/tuning";
+import { CONTAINER_KINDS } from "../../src/core/level";
+
+const DIR = "public/assets/items";
+
+describe("asset manifest (src/config/assets.ts)", () => {
+  test("lists exactly the item pictures that are on disk, each a catalog item", () => {
+    const onDisk = readdirSync(DIR).filter((f) => f.endsWith(".webp")).map((f) => f.slice(0, -5)).sort();
+    expect([...ITEM_ART].sort()).toEqual(onDisk);
+    const ids = new Set(ITEMS.map((d) => d.id));
+    for (const id of ITEM_ART) expect(ids.has(id)).toBe(true);
+  });
+
+  test("frame slices (src/config/frames.json, written by tools/art/frame.py) exist exactly for the frame pictures on disk", () => {
+    const onDisk = readdirSync("public/assets/frames").filter((f) => f.endsWith(".webp")).map((f) => f.slice(0, -5)).sort();
+    expect(Object.keys(FRAME_ART).sort()).toEqual(onDisk);
+    for (const kind of Object.keys(FRAME_ART)) expect(CONTAINER_KINDS).toContain(kind);
+  });
+
+  test("the scene loads a frame picture for every kind that has cuts, under its own key", () => {
+    expect([...FRAME_KINDS].sort()).toEqual(Object.keys(FRAME_ART).sort());
+    expect(frameKey("suitcase")).not.toBe(frameKey("box"));
+  });
+
+  test("frame look: the picture and its cuts once loaded; nothing (engine frame) before that or without cuts", () => {
+    const loaded = (key: string) => key === frameKey("suitcase");
+    expect(frameLook("suitcase", loaded, FRAME_ART)).toEqual({ key: frameKey("suitcase"), slices: FRAME_ART.suitcase! });
+    expect(frameLook("box", loaded, FRAME_ART)).toBeUndefined();
+    expect(frameLook("suitcase", () => true, {})).toBeUndefined();
+  });
+
+  test("the floor tile (written by tools/art/floor.py) is on disk under its URL, with its own key", () => {
+    const slash = FLOOR_ART.url.lastIndexOf("/");
+    expect(readdirSync(`public/${FLOOR_ART.url.slice(0, slash)}`)).toContain(FLOOR_ART.url.slice(slash + 1));
+    expect(FLOOR_ART.key).not.toBe(frameKey("box"));
+  });
+
+  test("every button (undo, reset, next, hint) has its picture on disk (written by tools/art/button.py), and nothing else does", () => {
+    const onDisk = readdirSync("public/assets/buttons").filter((f) => f.endsWith(".webp")).map((f) => f.slice(0, -5)).sort();
+    expect([...BUTTONS].sort()).toEqual(onDisk);
+    for (const id of BUTTONS) expect(`public/${buttonArtUrl(id)}`).toBe(`public/assets/buttons/${id}.webp`);
+  });
+
+  test("button look: the picture once loaded; nothing (the engine draws the button) before that or when it failed", () => {
+    const loaded = (key: string) => key === buttonKey("undo");
+    expect(buttonLook("undo", loaded)).toBe(buttonKey("undo"));
+    expect(buttonLook("reset", loaded)).toBeUndefined();
+    const keys = new Set([...BUTTONS.map(buttonKey), ...ITEM_ART.map((id) => `item:${id}`), frameKey("box"), FLOOR_ART.key]);
+    expect(keys.size).toBe(BUTTONS.length + ITEM_ART.length + 2);
+  });
+
+  test("a button picture is only ever scaled down: ART.buttonPx covers the button at the highest device ratio", () => {
+    expect(ART.buttonPx).toBeGreaterThanOrEqual(HUD.buttonCssPx * SCREEN.maxDpr);
+  });
+});

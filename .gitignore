@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+art/incoming/*
+!art/incoming/.gitkeep
+coverage/
+.metrics/
+__pycache__/

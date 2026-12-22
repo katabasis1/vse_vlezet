@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "c1",
+  "client": "hedgehog_nyura",
+  "levels": [
+    {
+      "id": "c1-l01",
+      "container": { "kind": "box", "w": 2, "h": 2 },
+      "items": ["mitten", "mitten"],
+      "solution": [
+        { "i": 0, "x": 0, "y": 0, "rot": 0 },
+        { "i": 1, "x": 0, "y": 1, "rot": 0 }
+      ],
+      "meta": { "teaches": "drag" }
+    },
+    {
+      "id": "c1-l02",
+      "container": { "kind": "box", "w": 3, "h": 2 },
+      "items": ["scarf", "book", "apple"],
+      "trayRot": [1, 0, 0],
+      "solution": [
+        { "i": 0, "x": 0, "y": 0, "rot": 0 },
+        { "i": 1, "x": 0, "y": 1, "rot": 0 },
+        { "i": 2, "x": 2, "y": 1, "rot": 0 }
+      ],
+      "meta": { "teaches": "rotate" }
+    },
+    {
+      "id": "c1-l03",
+      "container": { "kind": "box", "w": 3, "h": 3 },
+      "items": ["sock", "sock", "yarn"],
+      "gift": "chocolate",
+      "solution": [
+        { "i": 0, "x": 0, "y": 0, "rot": 0 },
+        { "i": 1, "x": 1, "y": 0, "rot": 2 },
+        { "i": 2, "x": 0, "y": 2, "rot": 0 },
+        { "i": 3, "x": 1, "y": 2, "rot": 0 }
+      ],
+      "meta": { "teaches": "gift" }
+    },
+    {
+      "id": "c1-l04",
+      "container": { "kind": "box", "w": 4, "h": 3 },
+      "items": ["pie", "sock", "scarf"],
+      "gift": "chocolate",
+      "solution": [
+        { "i": 0, "x": 0, "y": 0, "rot": 0 },
+        { "i": 1, "x": 2, "y": 0, "rot": 1 },
+        { "i": 2, "x": 0, "y": 2, "rot": 0 },
+        { "i": 3, "x": 3, "y": 1, "rot": 1 }
+      ],
+      "meta": { "teaches": "plan-for-gift" }
+    },
+    {
+      "id": "c1-l05",
+      "container": {
+        "kind": "suitcase",
+        "w": 4,
+        "h": 4,
+        "obstacles": [{ "def": "cat", "x": 1, "y": 1, "rot": 0 }]
+      },
+      "items": ["plane", "rainboot", "sock", "apple"],
+      "gift": "chocolate",
+      "solution": [
+        { "i": 0, "x": 0, "y": 2, "rot": 0 },
+        { "i": 1, "x": 1, "y": 0, "rot": 2 },
+        { "i": 2, "x": 2, "y": 2, "rot": 3 },
+        { "i": 3, "x": 0, "y": 3, "rot": 0 },
+        { "i": 4, "x": 0, "y": 0, "rot": 1 }
+      ],
+      "meta": { "teaches": "obstacle" }
+    }
+  ]
+}

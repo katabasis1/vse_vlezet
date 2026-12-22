@@ -1,0 +1,23 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run build
+      - run: bun tools/size-report.ts --strict
+      - run: bun run zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yandex-zip
+          path: dist/vse-vlezet-yandex-*.zip
