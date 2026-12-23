@@ -12,6 +12,9 @@ type G = Phaser.GameObjects.Graphics;
 const LOOK: Record<Exclude<Fate, "tray">, { color: number; border: (cells: readonly Cell[]) => Seg[]; inside: (cells: readonly Cell[]) => Seg[] }> = {
   fit: { color: COLORS.ghostOk, border: outline, inside: () => [] },
   miss: { color: COLORS.ghostBad, border: (cells) => dashedOutline(cells, JUICE.ghostDashCells), inside: (cells) => hatchCells(cells, JUICE.ghostHatchCells) },
+  /** A closed bag aimed at (docs/vfx/gulp): its own cells framed, solid if it takes the item, dashed if not. */
+  nest: { color: COLORS.ghostOk, border: outline, inside: () => [] },
+  full: { color: COLORS.ghostBad, border: (cells) => dashedOutline(cells, JUICE.ghostDashCells), inside: () => [] },
 };
 
 /** The ghost on the board where a drop would land (src/systems/ghost.ts gives the geometry). */
