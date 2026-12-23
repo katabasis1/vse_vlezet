@@ -2,7 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { NESTUI } from "../../src/config/tuning";
 import { openGrid } from "../../src/systems/open-grid";
 import type { OpenBag } from "../../src/systems/opened";
-import { backOut, dimK, gridRect, layerOf, motion, moved, openK, restRect } from "../../src/systems/open-view";
+import c1 from "../../levels/c1.json";
+import { ITEMS } from "../../src/config/items";
+import { Catalog } from "../../src/core/catalog";
+import { parseChapter } from "../../src/core/level";
+import { Puzzle } from "../../src/core/puzzle";
+import { boxRect, trayPanel } from "../../src/systems/box";
+import { screenLayout } from "../../src/systems/hud";
+import { puzzleLayout } from "../../src/systems/layout";
+import { backOut, dimEdge, dimK, gridRect, layerOf, motion, moved, openK, restRect } from "../../src/systems/open-view";
 
 /*
  * How the open view moves (docs/vfx/bag-open: "Движение"). A board of 100 px cells at the origin. The bag's picture:
@@ -95,6 +103,43 @@ describe("open view: curves (no linear ones)", () => {
     expect(dimK(1)).toBe(1);
     expect(dimK(0.5)).toBeCloseTo(Math.SQRT1_2);
     expect(dimK(1 / 3)).toBeCloseTo(0.5);
+  });
+});
+
+describe("open view: the dim's soft edge (docs/vfx/bag-open, row «Край затемнения у лотка»)", () => {
+  const BOX = { x: 0, y: 0, w: 300, h: 300 };
+
+  test("it spreads NESTUI.dimEdge board cells out over the floor when the tray is far", () => {
+    expect(dimEdge(BOX, { x: 0, y: 400, w: 300, h: 100 }, 100)).toBeCloseTo(NESTUI.dimEdge * 100);
+  });
+
+  test("the tray never darkens: the edge stops where the tray starts, below or on the right", () => {
+    expect(dimEdge(BOX, { x: 0, y: 304, w: 300, h: 100 }, 100)).toBe(4);
+    expect(dimEdge(BOX, { x: 307, y: 0, w: 100, h: 300 }, 100)).toBe(7);
+  });
+
+  test("a tray touching or over the box: a sharp edge", () => {
+    expect(dimEdge(BOX, { x: 0, y: 300, w: 300, h: 100 }, 100)).toBe(0);
+    expect(dimEdge(BOX, { x: 0, y: 250, w: 300, h: 100 }, 100)).toBe(0);
+  });
+
+  test("on every level and reference screen the soft edge stays off the tray", () => {
+    const catalog = new Catalog(ITEMS);
+    const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
+    const out: string[] = [];
+    for (const [w, h] of [[360, 584], [640, 304], [320, 512], [1280, 664]] as const) {
+      for (const level of parseChapter(c1, catalog).levels) {
+        const puzzle = new Puzzle(level, catalog);
+        const s = screenLayout({ w, h, dpr: 2, insets: NO_INSETS });
+        const l = puzzleLayout(s.hud.play, puzzle, s.side);
+        const box = boxRect(l.board, puzzle.board);
+        const tray = trayPanel(l);
+        const e = dimEdge(box, tray, l.board.cellPx);
+        const overlaps = box.x - e < tray.x + tray.w && tray.x < box.x + box.w + e && box.y - e < tray.y + tray.h && tray.y < box.y + box.h + e;
+        if (overlaps) out.push(`${level.id} ${w}×${h}`);
+      }
+    }
+    expect(out).toEqual([]);
   });
 });
 

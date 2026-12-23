@@ -73,9 +73,10 @@ export class ItemView {
     this.render(start);
   }
 
-  render(pose: Pose): void {
+  /** `grow`: the scale of the open grid it lies on, while that grid grows or shrinks (OpenView.place); else 1. */
+  render(pose: Pose, grow = 1): void {
     const a = this.anim;
-    this.root.setPosition(pose.x + a.shakeX, pose.y).setScale(a.scaleX * a.size, a.scaleY * a.size);
+    this.root.setPosition(pose.x + a.shakeX, pose.y).setScale(a.scaleX * a.size * grow, a.scaleY * a.size * grow);
     this.body.setAngle(pose.angle + a.wiggle);
     this.shadow.setAngle(pose.angle + a.wiggle);
     const off = (JUICE.shadowRestCells + (JUICE.shadowLiftCells - JUICE.shadowRestCells) * a.lift) * this.cell;

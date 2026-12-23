@@ -17,7 +17,10 @@ const LOOK: Record<Exclude<Fate, "tray">, { color: number; border: (cells: reado
   full: { color: COLORS.ghostBad, border: (cells) => dashedOutline(cells, JUICE.ghostDashCells), inside: () => [] },
 };
 
-/** The ghost on the board where a drop would land (src/systems/ghost.ts gives the geometry). */
+/**
+ * The ghost where a drop would land (src/systems/ghost.ts gives the geometry): on the board, or on an open bag's grid
+ * over its dim (nest-ui.md U8).
+ */
 export class GhostView {
   private readonly g: G;
   private shown = "";
@@ -31,9 +34,15 @@ export class GhostView {
 
   /** `cells` already clipped to the board, in board cells. Over the tray there is no ghost. */
   show(cells: readonly Cell[], fate: Fate): void {
+    this.showOn(cells, fate, this.board, DEPTH.ghost);
+  }
+
+  /** The same on an open grid (`on`, as it is when open, nest-ui.md U8): `cells` in its cells, at `depth` over its dim. */
+  showOn(cells: readonly Cell[], fate: Fate, on: BoardLayout, depth: number): void {
     if (fate === "tray") return this.hide();
-    this.draw(cells, LOOK[fate]);
-    this.fadeIn(`${fate}:${cells.join(" ")}`);
+    this.g.setDepth(depth);
+    this.draw(cells, LOOK[fate], on);
+    this.fadeIn(`${on.originX},${on.originY},${on.cellPx}|${fate}:${cells.join(" ")}`);
   }
 
   hide(): void {
@@ -41,8 +50,8 @@ export class GhostView {
     this.shown = "";
   }
 
-  private draw(cells: readonly Cell[], look: (typeof LOOK)["fit"]): void {
-    const { originX: x, originY: y, cellPx: c } = this.board;
+  private draw(cells: readonly Cell[], look: (typeof LOOK)["fit"], on: BoardLayout): void {
+    const { originX: x, originY: y, cellPx: c } = on;
     const g = this.g.clear().setPosition(x, y);
     g.fillStyle(look.color, JUICE.ghostFillAlpha);
     cells.forEach(([cx, cy]) => g.fillRect(cx * c, cy * c, c, c));
@@ -61,7 +70,7 @@ export class GhostView {
   }
 }
 
-/** Segments in board cells, drawn in px from the board's top-left. */
+/** Segments in cells, drawn in px from the grid's top-left. */
 function stroke(g: G, segs: readonly Seg[], c: number): void {
   segs.forEach(([x0, y0, x1, y1]) => g.lineBetween(x0 * c, y0 * c, x1 * c, y1 * c));
 }

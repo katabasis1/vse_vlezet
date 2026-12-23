@@ -19,8 +19,12 @@ import { askedLevel, nextLevel } from "../systems/flow";
 import { ghostCells } from "../systems/ghost";
 import { Hand } from "../systems/hand";
 import { miniRow, minisOf } from "../systems/minis";
+import { type OpenGrid, openGridOf } from "../systems/open-grid";
+import { dimEdge, restRect } from "../systems/open-view";
+import { Opened } from "../systems/opened";
+import { wellLook } from "../systems/well";
 import type { PauseReason, PlayState } from "../systems/play";
-import { boxRect } from "../systems/box";
+import { boxRect, trayPanel } from "../systems/box";
 import { type ScreenLayout, screenLayout } from "../systems/hud";
 import { type LevelLayout, puzzleLayout } from "../systems/layout";
 import { type PointerAt, type PointerDown, Pointers } from "../systems/pointers";
@@ -36,6 +40,7 @@ import { GhostView } from "../view/GhostView";
 import { type ItemLook, ItemView, View } from "../view/ItemView";
 import { closeLid } from "../view/LidView";
 import { hideHtmlLoader } from "../view/loader";
+import { type Dim, gridKey, LAYER, layerDepth, OpenView } from "../view/OpenView";
 import { showResult } from "../view/ResultView";
 import { SCREEN_CHANGED, screenNow } from "../view/screen";
 
@@ -68,7 +73,14 @@ export class LevelScene extends Phaser.Scene {
   private ghost!: GhostView;
   private views: ItemView[] = [];
   private built: Phaser.GameObjects.GameObject[] = [];
-  private top = 0;
+  /** The open bags (systems/opened), shared with the hand: it aims there, the scene draws them. */
+  private opened!: Opened;
+  /** An open bag's view by the bag's idx, kept in step with `opened` every frame (nest-ui.md U7). */
+  private layers = new Map<number, OpenView>();
+  /** Items in draw order, the last picked last (DEPTH: their rank in a range). */
+  private ranks: number[] = [];
+  /** The size the item in hand is drawn at: 1, or the open grid's scale over a bag (Hand.handScale, U8). */
+  private heldSize = 1;
   private result: GameEvents["level:complete"] | undefined;
   /** The screen this scene is built for, CSS px (src/view/screen.ts). */
   private spec!: ScreenSpec;
@@ -106,10 +118,16 @@ export class LevelScene extends Phaser.Scene {
     this.session = new Session(new Puzzle(level, catalog));
     this.bus = new EventBus();
     this.spec = screenNow();
-    this.hand = new Hand(this.session, this.bus, this.computeLayout(), now);
+    this.ranks = this.session.puzzle.items.map((it) => it.idx);
+    // Before the scene listens: after undo the stray bags close first, then the items snap (U12).
+    this.opened = new Opened(this.session.puzzle);
+    this.opened.listen(this.bus);
+    this.hand = new Hand(this.session, this.bus, this.computeLayout(), now, this.opened);
     this.pointers = new Pointers(this.hand);
     this.systems = new Systems();
     this.systems.add({ name: "hand-clock", phase: "input", update: () => this.hand.tick(now()) });
+    this.systems.add({ name: "open-clock", phase: "logic", update: (dt) => this.tickOpen(dt) });
+    this.systems.add({ name: "open-render", phase: "view", update: () => this.renderOpen() });
     this.systems.add({ name: "item-render", phase: "view", update: () => this.world.query(View).forEach((e) => this.renderEntity(e)) });
     this.addTutor();
     this.build();
@@ -169,9 +187,9 @@ export class LevelScene extends Phaser.Scene {
     const { hud } = this.screen();
     const puzzle = this.session.puzzle;
     this.ghost = new GhostView(this, this.layout.board);
+    this.layers = new Map();
     this.world = new World();
     this.views = puzzle.items.map((it) => this.spawnItem(it.idx));
-    this.top = DEPTH.items + this.views.length;
     this.coachView = this.tutor && this.coachViewFor(this.tutor.lesson.idx);
     this.built = [
       ...drawFloor(this, this.spec, this.layout, this.textureIfLoaded(FLOOR_ART.key)),
@@ -183,7 +201,7 @@ export class LevelScene extends Phaser.Scene {
 
   private spawnItem(idx: number): ItemView {
     const view = new ItemView(this, idx, this.lookOf(idx), this.layout.board.cellPx, this.target(idx, 0), this.hand.restScale(idx));
-    view.root.setDepth(DEPTH.items + idx);
+    view.root.setDepth(DEPTH.items + this.rankOf(idx));
     this.showIfOut(view);
     const e = this.world.spawn();
     this.world.add(e, Footprint, { idx });
@@ -222,7 +240,7 @@ export class LevelScene extends Phaser.Scene {
     this.relayout();
   }
 
-  /** Resize: let every finger go, redraw for the new size, finish every animation the hand waits for. */
+  /** Resize: let every finger go, redraw for the new size, finish every animation the hand waits for. Open bags stay (U15). */
   private relayout(): void {
     this.pointers.cancel();
     this.teardown();
@@ -247,18 +265,19 @@ export class LevelScene extends Phaser.Scene {
   private listen(): void {
     const bus = this.bus;
     bus.on("item:pick", (e) => this.onPick(e.idx));
-    bus.on("item:hover", (e) => this.ghost.show(ghostCells(this.session.puzzle, e.host ?? e.idx, e.x, e.y, e.rot), e.fate));
+    bus.on("item:hover", (e) => this.onHover(e));
     bus.on("item:drop", (e) => this.onDrop(e.idx));
-    bus.on("item:nest", (e) => this.onNest(e.idx));
+    bus.on("item:nest", (e) => this.onNest(e.idx, e.host));
     bus.on("bag:refuse", (e) => this.deny(this.viewOf(e.idx), () => undefined));
     bus.on("item:return", (e) => this.onReturn(e.idx, e.why));
     bus.on("item:rotate", (e) => this.onRotate(e.idx, e.ok));
     bus.on("history:undo", () => this.snapAll());
     bus.on("history:reset", () => this.snapAll());
     bus.on("level:complete", (e) => this.onWin(e));
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => {
+    // A press on a button is the button's: a tap on Undo does not close the open bag (nest-ui.md U12).
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer, over: readonly Phaser.GameObjects.GameObject[]) => {
       this.tutor?.press();
-      this.pointers.down(this.pointerDown(p));
+      this.pointers.down({ ...this.pointerDown(p), ui: over.length > 0 });
     });
     this.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => this.pointers.move(this.pointerAt(p)));
     this.input.on(Phaser.Input.Events.POINTER_UP, (p: Phaser.Input.Pointer) => this.pointers.up(this.pointerAt(p)));
@@ -309,12 +328,35 @@ export class LevelScene extends Phaser.Scene {
 
   // ---- item animations (docs/vfx/*, numbers in JUICE) ----
 
+  /** Lift and grow to the size in hand: full over the board, the open grid's over a bag (U8). */
   private onPick(idx: number): void {
     const v = this.viewOf(idx);
     this.stop(v);
-    v.root.setDepth(++this.top);
+    this.ranks = [...this.ranks.filter((i) => i !== idx), idx];
     this.tweens.add({ targets: v.anim, scaleX: JUICE.pickScale, scaleY: JUICE.pickScale, lift: 1, duration: JUICE.pickMs, ease: "Quad.easeOut" });
-    this.tweens.add({ targets: v.anim, size: 1, duration: JUICE.growMs, ease: "Quad.easeOut" });
+    this.growInHand(v, this.hand.handScale());
+  }
+
+  private growInHand(v: ItemView, size: number): void {
+    this.heldSize = size;
+    this.tweens.add({ targets: v.anim, size, duration: JUICE.growMs, ease: "Quad.easeOut" });
+  }
+
+  /**
+   * The ghost: on the board, or on the open grid it aims at (`open`, nest-ui.md U8) over that bag's dim, in the grid's
+   * cells as it is when open.
+   */
+  private onHover(e: GameEvents["item:hover"]): void {
+    if (e.open === undefined) return this.ghost.show(ghostCells(this.session.puzzle, e.host ?? e.idx, e.x, e.y, e.rot), e.fate);
+    this.ghostOn(e, e.open);
+  }
+
+  private ghostOn(e: GameEvents["item:hover"], open: number): void {
+    const puzzle = this.session.puzzle;
+    const grid = openGridOf(puzzle, open, this.layout.board);
+    if (!grid) return;
+    const depth = (this.layers.get(open)?.depth ?? layerDepth(0)) + LAYER.ghost;
+    this.ghost.showOn(ghostCells(puzzle, e.host ?? e.idx, e.x, e.y, e.rot, grid.size), e.fate, grid.layout, depth);
   }
 
   /** Glide into the cell, then squash once. */
@@ -340,8 +382,12 @@ export class LevelScene extends Phaser.Scene {
     this.flyHome(idx);
   }
 
-  /** Into a closed bag: the item is only seen as its bag from now on (nest-ui.md U6; the gulp comes in S2.2i). */
-  private onNest(idx: number): void {
+  /**
+   * Into an open bag: it glides into its cell on the grid, as onto the board (U8). Into a closed bag: the item is only
+   * seen as its bag from now on (nest-ui.md U6; the gulp comes in S2.2i).
+   */
+  private onNest(idx: number, host: number): void {
+    if (this.opened.has(host)) return this.onDrop(idx);
     this.ghost.hide();
     const v = this.viewOf(idx);
     this.stop(v);
@@ -378,7 +424,7 @@ export class LevelScene extends Phaser.Scene {
   private turnInHand(v: ItemView, ok: boolean): void {
     if (!ok) return this.deny(v, () => undefined);
     this.tweens.killTweensOf(v.anim);
-    Object.assign(v.anim, { scaleX: JUICE.pickScale, scaleY: JUICE.pickScale, lift: 1, wiggle: 0, turn: v.anim.turn - 1 });
+    Object.assign(v.anim, { scaleX: JUICE.pickScale, scaleY: JUICE.pickScale, size: this.heldSize, lift: 1, wiggle: 0, turn: v.anim.turn - 1 });
     this.tweens.add({ targets: v.anim, turn: 1, duration: JUICE.rotateMs, ease: "Quad.easeOut" });
   }
 
@@ -398,18 +444,26 @@ export class LevelScene extends Phaser.Scene {
     this.tweens.add({ targets: v.anim, wiggle: JUICE.rotateDenyDeg, duration: JUICE.rotateDenyMs / 2, yoyo: true, ease: "Sine.easeInOut", onComplete: then });
   }
 
-  /** Undo and reset put everything where Session says, without animation (S7: smooth). Items in bags are not drawn. */
+  /** Undo and reset put everything where Session says, without animation (S7: smooth). Items in closed bags are not drawn. */
   private snapAll(): void {
-    for (const v of this.views) {
-      this.stop(v);
-      this.showIfOut(v);
-      Object.assign(v.anim, this.target(v.idx, 0), { scaleX: 1, scaleY: 1, size: this.hand.restScale(v.idx), lift: 0 });
-    }
+    this.views.forEach((v) => this.rest(v));
   }
 
-  /** Items in bags are not drawn, only their bag's mini icons (nest-ui.md U6); also after a resize rebuilds the views. */
+  /** At rest where Hand says now, without animation: undo, reset, a bag opening or closing. Not an item on its way. */
+  private rest(v: ItemView): void {
+    if (this.hand.state(v.idx).kind !== "idle") return;
+    this.stop(v);
+    this.showIfOut(v);
+    Object.assign(v.anim, this.target(v.idx, 0), { scaleX: 1, scaleY: 1, size: this.hand.restScale(v.idx), lift: 0 });
+  }
+
+  /**
+   * Items in closed bags are not drawn, only their bag's mini icons (nest-ui.md U6); also after a resize rebuilds the
+   * views. In an open bag they lie on its grid (U7).
+   */
   private showIfOut(v: ItemView): void {
-    v.root.setVisible(this.session.puzzle.get(v.idx).loc.where !== "inside");
+    const loc = this.session.puzzle.get(v.idx).loc;
+    v.root.setVisible(loc.where !== "inside" || this.opened.has(loc.host));
   }
 
   /** Kill the item's animations and clear what only they would bring back to rest. */
@@ -448,11 +502,107 @@ export class LevelScene extends Phaser.Scene {
     this.coachView?.render(tutor.shown, tutor.frame(), () => tutor.way(this.layout.board, this.hand.home(idx), this.hand.restScale(idx)));
   }
 
+  /** A pause stops the bags where they are (U15). */
+  private tickOpen(dtMs: number): void {
+    if (!this.play.paused) this.opened.tick(dtMs);
+  }
+
+  /**
+   * The open bags as Opened says this frame, bottom first, closing ones on top (U7, U13): a bag just opened gets its view
+   * and its items come out onto its grid; a bag closed loses it and its items go back into it.
+   */
+  private renderOpen(): void {
+    const bags = this.opened.bags();
+    for (const [host, view] of this.layers) {
+      if (bags.some((b) => b.idx === host)) continue;
+      view.destroy();
+      this.layers.delete(host);
+      this.itemsIn(host).forEach((v) => this.rest(v));
+    }
+    bags.forEach((bag, k) => this.layerOf(bag.idx)?.render(bag, this.pictureOf(bag.idx), layerDepth(k)));
+  }
+
+  /** The view of an open bag; a new one when it has just opened or its grid changed (a turn of the bag). */
+  private layerOf(host: number): OpenView | undefined {
+    const grid = openGridOf(this.session.puzzle, host, this.layout.board);
+    if (!grid) return undefined;
+    const had = this.layers.get(host);
+    return had?.key === gridKey(grid) ? had : this.newLayer(host, grid, had);
+  }
+
+  /** Its items come out onto the grid, or onto the turned grid (U11). */
+  private newLayer(host: number, grid: OpenGrid, had: OpenView | undefined): OpenView {
+    had?.destroy();
+    const puzzle = this.session.puzzle;
+    const def = puzzle.get(host).def;
+    const view = new OpenView(this, this.layout.board, this.dimOf(), grid, def.inner?.walls ?? [], wellLook(def.id));
+    this.layers.set(host, view);
+    this.itemsIn(host).forEach((v) => this.rest(v));
+    return view;
+  }
+
+  /** The dim of an open bag: the box, its soft edge never on the tray (docs/vfx/bag-open). */
+  private dimOf(): Dim {
+    const board = this.layout.board;
+    const box = boxRect(board, this.session.puzzle.board);
+    return { box, edge: dimEdge(box, trayPanel(this.layout), board.cellPx) };
+  }
+
+  /** The items lying right in a bag. */
+  private itemsIn(host: number): ItemView[] {
+    return this.views.filter((v) => {
+      const loc = this.session.puzzle.get(v.idx).loc;
+      return loc.where === "inside" && loc.host === host;
+    });
+  }
+
+  /** A bag's picture where it rests, px: its open grid grows from here and goes back here. */
+  private pictureOf(idx: number): ReturnType<typeof restRect> {
+    const at = this.hand.home(idx);
+    return restRect(this.layout.board, at, this.sizeAt(idx, at.rot), this.hand.restScale(idx));
+  }
+
+  /**
+   * In hand or flying home: over everything. Lying in an open bag: on its layer, moved and scaled with its grid while it
+   * grows or shrinks. Else where the tweens put it. Each in the order last picked on top.
+   */
   private renderEntity(e: Entity): void {
     const v = this.world.get(e, View);
     if (!v) return;
-    v.render(this.poseNow(v));
+    const layer = this.layerUnder(v.idx);
+    const depth = this.depthBase(v.idx, layer) + this.rankOf(v.idx);
+    if (v.root.depth !== depth) v.root.setDepth(depth);
+    const pose = this.poseNow(v);
+    if (layer) this.renderOn(v, pose, layer);
+    else v.render(pose);
     this.renderMinis(v);
+  }
+
+  /** The open bag an item lies right in and is drawn by, unless it is in hand or flying home. */
+  private layerUnder(idx: number): OpenView | undefined {
+    const loc = this.session.puzzle.get(idx).loc;
+    if (this.moving(idx) || loc.where !== "inside") return undefined;
+    return this.layers.get(loc.host);
+  }
+
+  private moving(idx: number): boolean {
+    const kind = this.hand.state(idx).kind;
+    return kind === "dragging" || kind === "returning";
+  }
+
+  private depthBase(idx: number, layer: OpenView | undefined): number {
+    if (layer) return layer.depth + LAYER.items;
+    return this.moving(idx) ? DEPTH.lifted : DEPTH.items;
+  }
+
+  /** On a growing or shrinking grid: moved and scaled with it. */
+  private renderOn(v: ItemView, pose: Pose, layer: OpenView): void {
+    const at = layer.place(pose);
+    v.render({ ...pose, x: at.x, y: at.y }, at.scale);
+  }
+
+  private rankOf(idx: number): number {
+    return this.ranks.indexOf(idx);
   }
 
   /** A container shows what lies in it (nest-ui.md U5), in hand too, on its last cell at the turn it shows now. */
@@ -466,9 +616,14 @@ export class LevelScene extends Phaser.Scene {
     v.showMinis(key, row.map((m) => (m.kind === "item" ? { ...m, look: this.lookOf(m.idx) } : m)));
   }
 
-  /** In hand: under the finger, mid-turn around it; the pose is kept so the drop glides from here. Else: the tweens. */
+  /**
+   * In hand: under the finger, mid-turn around it, at the size in hand (it changes when a bag closes under it, U8); the
+   * pose is kept so the drop glides from here. Else: the tweens.
+   */
   private poseNow(v: ItemView): Pose {
     if (this.hand.state(v.idx).kind !== "dragging") return v.anim;
+    const size = this.hand.handScale();
+    if (size !== this.heldSize) this.growInHand(v, size);
     const f = this.hand.frameOf(v.idx);
     const p = turnAround(this.hand.pivot(), poseOf(this.layout.board, f, this.sizeAt(v.idx, f.rot)), v.anim.turn);
     Object.assign(v.anim, { x: p.x, y: p.y, angle: p.angle });

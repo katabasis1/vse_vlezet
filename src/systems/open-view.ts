@@ -58,6 +58,15 @@ export function dimK(t: number): number {
   return Math.sin((t * Math.PI) / 2);
 }
 
+/**
+ * How far the dim's soft edge spreads out of the box `box` (px): NESTUI.dimEdge board cells, but never onto the tray
+ * `tray` — it stops where the gap to the tray ends; none when the tray touches the box.
+ */
+export function dimEdge(box: Rect, tray: Rect, cellPx: number, share: number = NESTUI.dimEdge): number {
+  const gap = Math.max(tray.x - (box.x + box.w), tray.y - (box.y + box.h), box.x - (tray.x + tray.w), box.y - (tray.y + tray.h));
+  return Math.max(0, Math.min(share * cellPx, gap));
+}
+
 /** The layer of the open bag an item lies right in (its grid draws it), index in `bags`; -1: not on an open grid. */
 export function layerOf(loc: Loc, bags: readonly OpenBag[]): number {
   return loc.where === "inside" ? bags.findIndex((b) => b.idx === loc.host) : -1;

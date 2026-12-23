@@ -330,6 +330,12 @@ export const NESTUI = {
    */
   dimAlpha: 0.72,
   /**
+   * The dim's soft edge out over the floor, board cells (docs/vfx/bag-open, row «Край затемнения у лотка»: on the peak
+   * the frame's edge, on the close-up a soft fall of 0.4 to the tray). STARTING; the tray never darkens, the edge stops
+   * short of it (systems/open-view dimEdge). Test: S2.2h2d storyboard next to the targets. Fail ("a hard cut") → 0.4.
+   */
+  dimEdge: 0.15,
+  /**
    * The open grid fits in this share of the board's width and height (U7). STARTING. Test: on 360×640 the open grid
    * covers neither the buttons nor the tray (nest-ui.md §7). Fail → 0.6.
    */
@@ -343,7 +349,62 @@ export const NESTUI = {
    * → 450; fail ("waits too long") → 200.
    */
   leaveMs: 300,
+  /*
+   * The well of an open bag (docs/vfx/bag-open «Разбор на числа»): walls of the bag's material around its open grid,
+   * board cells unless said otherwise. All measured on target_open-peak.png / target_open-edges.png, STARTING. Test for
+   * all of them: S2.2h2d, a storyboard frame of level 6 next to the targets, the same rows of the breakdown, and in grey
+   * (row «Чтение в сером»). The well with its shadow stays on the box on every reference screen (tests/systems/well.test.ts).
+   */
+  /** Side walls (row «Колодец сумки»). Fail ("the walls eat the grid") → 0.3. */
+  wellSide: 0.4,
+  /** Bottom wall (row «Колодец сумки»). Same fail → 0.25. */
+  wellBottom: 0.32,
+  /** Top wall under the trim (row «Колодец сумки»). Same fail → 0.35. */
+  wellTop: 0.45,
+  /** The trim band on top of the top wall (row «Колодец сумки»). Fail ("not seen at 360×640") → 0.25. */
+  wellTrim: 0.19,
+  /**
+   * Dark rim of the walls along the cells: the felt goes darker towards the middle (row «Колодец сумки»), measured on
+   * target_open-edges.png, right wall at y 100: a dark band x 316–346 at a board cell of ~340 px. Fail ("flat") → 0.15.
+   */
+  wellRim: 0.1,
+  /** How dark the rim gets at the cells: WELLS.deep at this alpha. Fail ("a hole") → 0.4. */
+  wellRimAlpha: 0.6,
+  /** Corner radius of the well, measured on target_open-edges.png (bottom-right corner, ~75 px at ~340). Fail → 0.14. */
+  wellCorner: 0.22,
+  /** Inner shade of the cells from the top and left walls, GRID cells (row «Клетка в колодце»). Fail ("dirty") → 0.08. */
+  cellShade: 0.12,
+  cellShadeAlpha: 0.3,
+  /** The well's shadow, down-right (row «Тень колодца»): offset, blur, COLORS.outline at this alpha. Fail ("floats") → 0.3. */
+  shadowDx: 0.06,
+  shadowDy: 0.1,
+  shadowBlur: 0.3,
+  shadowAlpha: 0.45,
+  /**
+   * Soft edges (shadow, rim, inner shade) are drawn as this many see-through rectangles: no filter, so Canvas draws
+   * them too. STARTING. Test: the S2.2h2d storyboard at 2× zoom shows no steps. Fail (steps seen) → 8.
+   */
+  softSteps: 6,
 } as const;
+
+/** Colours of a well's walls (docs/vfx/bag-open, row «Колодец сумки»). */
+export interface WellLook {
+  /** The wall's material. */
+  readonly wall: number;
+  /** Towards the cells it goes this dark (NESTUI.wellRim). */
+  readonly deep: number;
+  /** The band on top. */
+  readonly trim: number;
+}
+
+/**
+ * Well materials by item id. Only the boot has a target yet (felt #CCAB8D, darker #6A4E36 towards the middle, coral
+ * stitched trim #F99673, measured on target_open-peak.png). The rest are the box's cardboard until their targets come
+ * (teapot porcelain, bubble box: S2.6 with their art).
+ */
+export const WELLS: Readonly<Record<string, WellLook>> = {
+  valenok: { wall: 0xccab8d, deep: 0x6a4e36, trim: 0xf99673 },
+};
 
 /** Level data limits. Checked once when a chapter file is parsed (src/core/level.ts). */
 export const LEVEL = {
