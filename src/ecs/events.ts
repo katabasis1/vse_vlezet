@@ -22,7 +22,8 @@ export interface GameEvents {
   "item:pick": { readonly idx: number; readonly from: From };
   /**
    * The ghost: cells where a drop now would land (`fit`) or the nearest ones (`miss`); `tray` draws no ghost.
-   * `nest`/`full`: `host` is the bag aimed at, x, y, rot its frame (on the board or in the tray).
+   * `nest`/`full`: `host` is the bag aimed at, x, y, rot its frame (Hand.home: on the board, in the tray, on an open
+   * grid). `open`: a bag is open (nest-ui.md U8), x, y are cells of its open grid on screen (systems/open-grid).
    */
   "item:hover": {
     readonly idx: number;
@@ -31,6 +32,7 @@ export interface GameEvents {
     readonly rot: Rot;
     readonly fate: Fate;
     readonly host?: number;
+    readonly open?: number;
   };
   "item:drop": { readonly idx: number; readonly x: number; readonly y: number; readonly rot: Rot };
   /** An item went into a bag: its place on the bag's inner grid (docs/vfx/gulp). */

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { LevelData } from "../../src/core/level";
 import { Puzzle } from "../../src/core/puzzle";
-import { snap } from "../../src/core/snap";
+import { snap, snapWith } from "../../src/core/snap";
 import { catalog } from "./fixtures";
 
 const puzzle = (w: number, h: number, items: string[], over: Partial<LevelData> = {}) =>
@@ -81,5 +81,16 @@ describe("snap: no spot, the piece goes back", () => {
   });
   test("a this-side-up piece cannot land turned", () => {
     expect(snap(puzzle(2, 2, ["jar"]), 0, 1, 0, 0)).toBeUndefined();
+  });
+});
+
+describe("snap on any grid (the open bag, docs/features/nest-ui.md U8)", () => {
+  /** A 2×2 grid where only (1, 0) is free. */
+  const fits = (x: number, y: number) => x === 1 && y === 0;
+
+  test("the nearest position, then the magnet, on the grid's own cells", () => {
+    expect(snapWith(fits, 0.6, 0.2)).toEqual({ x: 1, y: 0 });
+    expect(snapWith(fits, 0.4, 0, 0.5)).toEqual({ x: 1, y: 0 });
+    expect(snapWith(fits, 0.4, 0, 0)).toBeUndefined();
   });
 });
