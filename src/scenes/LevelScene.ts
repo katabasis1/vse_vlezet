@@ -3,7 +3,7 @@ import c1 from "../../levels/c1.json";
 import { Footprint } from "../components/footprint";
 import { FLOOR_ART, type FrameLook, frameLook, HAND_ART, itemKey, LEVEL_PICTURES } from "../config/assets";
 import { ITEMS } from "../config/items";
-import { COLORS, JUICE, PALETTE } from "../config/tuning";
+import { COLORS, JUICE, NESTUI, PALETTE } from "../config/tuning";
 import { Catalog } from "../core/catalog";
 import { type LevelData, parseChapter } from "../core/level";
 import { Puzzle } from "../core/puzzle";
@@ -18,6 +18,7 @@ import type { Platform } from "../platform";
 import { askedLevel, nextLevel } from "../systems/flow";
 import { ghostCells } from "../systems/ghost";
 import { Hand } from "../systems/hand";
+import { miniRow, minisOf } from "../systems/minis";
 import type { PauseReason, PlayState } from "../systems/play";
 import { boxRect } from "../systems/box";
 import { type ScreenLayout, screenLayout } from "../systems/hud";
@@ -183,6 +184,7 @@ export class LevelScene extends Phaser.Scene {
   private spawnItem(idx: number): ItemView {
     const view = new ItemView(this, idx, this.lookOf(idx), this.layout.board.cellPx, this.target(idx, 0), this.hand.restScale(idx));
     view.root.setDepth(DEPTH.items + idx);
+    this.showIfOut(view);
     const e = this.world.spawn();
     this.world.add(e, Footprint, { idx });
     this.world.add(e, View, view);
@@ -245,8 +247,10 @@ export class LevelScene extends Phaser.Scene {
   private listen(): void {
     const bus = this.bus;
     bus.on("item:pick", (e) => this.onPick(e.idx));
-    bus.on("item:hover", (e) => this.ghost.show(ghostCells(this.session.puzzle, e.idx, e.x, e.y, e.rot), e.fate));
+    bus.on("item:hover", (e) => this.ghost.show(ghostCells(this.session.puzzle, e.host ?? e.idx, e.x, e.y, e.rot), e.fate));
     bus.on("item:drop", (e) => this.onDrop(e.idx));
+    bus.on("item:nest", (e) => this.onNest(e.idx));
+    bus.on("bag:refuse", (e) => this.deny(this.viewOf(e.idx), () => undefined));
     bus.on("item:return", (e) => this.onReturn(e.idx, e.why));
     bus.on("item:rotate", (e) => this.onRotate(e.idx, e.ok));
     bus.on("history:undo", () => this.snapAll());
@@ -332,8 +336,16 @@ export class LevelScene extends Phaser.Scene {
     this.ghost.hide();
     const v = this.viewOf(idx);
     this.stop(v);
-    if (why === "miss") return this.shakeThen(v, () => this.flyHome(idx));
+    if (why === "miss" || why === "full") return this.shakeThen(v, () => this.flyHome(idx));
     this.flyHome(idx);
+  }
+
+  /** Into a closed bag: the item is only seen as its bag from now on (nest-ui.md U6; the gulp comes in S2.2i). */
+  private onNest(idx: number): void {
+    this.ghost.hide();
+    const v = this.viewOf(idx);
+    this.stop(v);
+    v.root.setVisible(false);
   }
 
   private shakeThen(v: ItemView, then: () => void): void {
@@ -386,12 +398,18 @@ export class LevelScene extends Phaser.Scene {
     this.tweens.add({ targets: v.anim, wiggle: JUICE.rotateDenyDeg, duration: JUICE.rotateDenyMs / 2, yoyo: true, ease: "Sine.easeInOut", onComplete: then });
   }
 
-  /** Undo and reset put everything where Session says, without animation (S7: smooth). */
+  /** Undo and reset put everything where Session says, without animation (S7: smooth). Items in bags are not drawn. */
   private snapAll(): void {
     for (const v of this.views) {
       this.stop(v);
+      this.showIfOut(v);
       Object.assign(v.anim, this.target(v.idx, 0), { scaleX: 1, scaleY: 1, size: this.hand.restScale(v.idx), lift: 0 });
     }
+  }
+
+  /** Items in bags are not drawn, only their bag's mini icons (nest-ui.md U6); also after a resize rebuilds the views. */
+  private showIfOut(v: ItemView): void {
+    v.root.setVisible(this.session.puzzle.get(v.idx).loc.where !== "inside");
   }
 
   /** Kill the item's animations and clear what only they would bring back to rest. */
@@ -432,7 +450,20 @@ export class LevelScene extends Phaser.Scene {
 
   private renderEntity(e: Entity): void {
     const v = this.world.get(e, View);
-    if (v) v.render(this.poseNow(v));
+    if (!v) return;
+    v.render(this.poseNow(v));
+    this.renderMinis(v);
+  }
+
+  /** A container shows what lies in it (nest-ui.md U5), in hand too, on its last cell at the turn it shows now. */
+  private renderMinis(v: ItemView): void {
+    const puzzle = this.session.puzzle;
+    if (!puzzle.get(v.idx).def.inner) return;
+    const minis = minisOf(puzzle.items.map((it) => it.loc), v.idx, NESTUI.miniMax);
+    const rot = this.hand.frameOf(v.idx).rot;
+    const row = miniRow(minis, puzzle.cellsAt(v.idx, rot), this.layout.board.cellPx, NESTUI.miniScale);
+    const key = `${rot}|${minis.map((m) => (m.kind === "item" ? m.idx : "+")).join(",")}`;
+    v.showMinis(key, row.map((m) => (m.kind === "item" ? { ...m, look: this.lookOf(m.idx) } : m)));
   }
 
   /** In hand: under the finger, mid-turn around it; the pose is kept so the drop glides from here. Else: the tweens. */

@@ -8,7 +8,7 @@ import hand from "./hand.json";
  * tests/config/assets.test.ts keeps this list equal to the files on disk.
  */
 export const ITEM_ART: readonly string[] = [
-  "apple", "book", "cat", "chocolate", "mitten", "pie", "plane", "rainboot", "rollpin", "scarf", "sock", "yarn",
+  "apple", "book", "cat", "chocolate", "mitten", "pie", "plane", "rainboot", "rollpin", "scarf", "sock", "sockball", "yarn",
 ];
 
 export const itemArtUrl = (id: string): string => `assets/items/${id}.webp`;

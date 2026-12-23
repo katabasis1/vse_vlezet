@@ -296,6 +296,21 @@ export const NEST = {
   maxDepth: 2,
 } as const;
 
+/** Interface of nesting (docs/features/nest-ui.md §7). The rest of NESTUI comes with its steps (S2.2g–S2.2i). */
+export const NESTUI = {
+  /**
+   * Mini icon side, board cells: a closed bag shows what is in it (U5). STARTING. Test: nest-ui.md §6 "readability",
+   * a screenshot with two closed bags, testers name the contents by the icons, 4 of 5. Fail (not recognised) → 0.5 and
+   * miniMax 2. The icons of a full bag stay inside its frame at every turn (tests/config/items.test.ts).
+   */
+  miniScale: 0.4,
+  /** Icons in a row at most; over it the last one becomes three dots. STARTING, same test as miniScale. */
+  miniMax: 3,
+  /** The dots: radius and step between centres, shares of the icon side. STARTING. Fail (reads as one blot) → step 0.32. */
+  moreDotR: 0.09,
+  moreDotStep: 0.28,
+} as const;
+
 /** Level data limits. Checked once when a chapter file is parsed (src/core/level.ts). */
 export const LEVEL = {
   /**

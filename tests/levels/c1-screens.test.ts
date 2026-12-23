@@ -39,10 +39,11 @@ describe(`chapter 1 on the reference screens: a cell of at least INPUT.minCellCs
     const small = sheet.filter((r) => r.cell < INPUT.minCellCssPx).map((r) => `${r.level} ${r.screen}`);
     expect(small).toEqual([]);
   });
-  test("the tray shrinks only where full size would cost the cell: c1-l05 on the two smallest screens", () => {
+  test("the tray shrinks only where full size would cost the cell: c1-l05 and c1-l06 on the two smallest screens", () => {
     // Was the known gap of 40.5 px (adaptive-layout §7); the user chose the smaller tray on 2026-12-22.
+    // c1-l06 (S2.2f): two boots and three sock balls in the tray, same rule.
     const shrunk = sheet.filter((r) => r.trayScale < 1).map((r) => `${r.level} ${r.screen}`);
-    expect(shrunk).toEqual(["c1-l05 640×304", "c1-l05 320×512"]);
+    expect(shrunk).toEqual(["c1-l05 640×304", "c1-l06 640×304", "c1-l05 320×512", "c1-l06 320×512"]);
     for (const r of sheet) expect(r.trayScale).toBeGreaterThanOrEqual(TRAY.minScale);
   });
   test("the most common phone (360×584 portrait) fits every level at 44 px or more", () => {

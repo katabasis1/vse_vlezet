@@ -25,7 +25,8 @@ def prompt(meta, shape, code, background):
 def main():
     shapes, _, _ = load()
     code, bg = blocks()
-    files = sorted(p for p in PROMPTS.glob("*.md") if not p.name.startswith("_"))
+    # Item prompts only: the hand (D-030) and prompts of removed items (D-023) are written by hand and not in the catalog.
+    files = sorted(p for p in PROMPTS.glob("*.md") if not p.name.startswith("_") and front(p.read_text())["id"] in shapes)
     if sys.argv[1:2] == ["--agent"]:
         meta = front((PROMPTS / f"{sys.argv[2]}.md").read_text())
         print(prompt(meta, shapes[meta["id"]], code, bg["agent"]))

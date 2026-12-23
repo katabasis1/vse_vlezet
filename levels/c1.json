@@ -69,6 +69,20 @@
         { "i": 4, "x": 0, "y": 0, "rot": 1 }
       ],
       "meta": { "teaches": "obstacle" }
+    },
+    {
+      "id": "c1-l06",
+      "container": { "kind": "suitcase", "w": 3, "h": 3 },
+      "items": ["valenok", "valenok", "sockball", "sockball", "sockball"],
+      "trayRot": [0, 2, 0, 0, 0],
+      "solution": [
+        { "i": 0, "x": 0, "y": 0, "rot": 0 },
+        { "i": 1, "x": 1, "y": 0, "rot": 2 },
+        { "i": 2, "x": 1, "y": 1, "rot": 0 },
+        { "i": 3, "in": 0, "x": 0, "y": 0, "rot": 0 },
+        { "i": 4, "in": 1, "x": 0, "y": 0, "rot": 0 }
+      ],
+      "meta": { "teaches": "nest" }
     }
   ]
 }
