@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { BoardLayout } from "../../src/components/footprint";
 import { Puzzle } from "../../src/core/puzzle";
 import { ROTS, type Cell } from "../../src/core/shape";
-import { boardFrame, gridScale, innerCell, innerFrame, type OpenGridTuning, openGrid, openGridOf, screenCell, screenFrame } from "../../src/systems/open-grid";
+import { innerCell, innerFrame, type OpenGridTuning, openGrid, openGridOf, screenCell } from "../../src/systems/open-grid";
 import { catalog, level } from "../core/fixtures";
 
 /*
@@ -68,32 +68,6 @@ describe("open grid: screen cells and inner cells", () => {
     expect(innerFrame(quarter, { x: 0, y: 1, w: 1, h: 2 })).toEqual({ x: 1, y: 1 });
     // Screen row 0, columns 0–1 = inner row 1, columns 1–2.
     expect(innerFrame(half, { x: 0, y: 0, w: 2, h: 1 })).toEqual({ x: 1, y: 1 });
-  });
-
-  test("and back: a frame inside is drawn at the top-left screen cell of its cells", () => {
-    // Inner row 1, columns 1–2 (2×1) = screen column 0, rows 1–2 (a quarter) or screen row 0, columns 0–1 (a half).
-    expect(screenFrame(quarter, { x: 1, y: 1, w: 2, h: 1 })).toEqual({ x: 0, y: 1 });
-    expect(screenFrame(half, { x: 1, y: 1, w: 2, h: 1 })).toEqual({ x: 0, y: 0 });
-  });
-});
-
-describe("open grid: a frame on it as the board sees it", () => {
-  // Inside 2×1 at rot 0: 90 px cells, top-left at px (70, 75) (see "as big as fits").
-  const g = openGrid(BOARD, SIZE, { w: 2, h: 1 }, 0, T);
-
-  test("the grid draws an item at its cell over the board's", () => {
-    expect(gridScale(g, BOARD)).toBeCloseTo(1.8);
-  });
-
-  test("a board frame of the same size with the same middle on screen", () => {
-    // Screen cell (1, 0), 1×1: px 160…250 × 75…165, middle (205, 120) = board cells (3.9, 2); its frame from (3.4, 1.5).
-    const f = boardFrame(g, BOARD, { x: 1, y: 0 }, { w: 1, h: 1 });
-    expect(f.x).toBeCloseTo(3.4);
-    expect(f.y).toBeCloseTo(1.5);
-    // A 2×1 frame over the whole grid: middle (160, 120) = board (3, 2); from (2, 1.5).
-    const whole = boardFrame(g, BOARD, { x: 0, y: 0 }, { w: 2, h: 1 });
-    expect(whole.x).toBeCloseTo(2);
-    expect(whole.y).toBeCloseTo(1.5);
   });
 });
 

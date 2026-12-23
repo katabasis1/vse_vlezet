@@ -109,11 +109,11 @@ type Verdict = "drag" | "throw" | "tap" | "cancel";
 function judge(p: Press, i: DragInput): Verdict | undefined {
   switch (i.kind) {
     case "move":
-      return pastTap(p, i) ? "drag" : undefined;
+      return beyond(p, i) ? "drag" : undefined;
     case "tick":
-      return pastTap(p, { x: p.x, y: p.y, t: i.t }) ? "drag" : undefined;
+      return beyond(p, { x: p.x, y: p.y, t: i.t }) ? "drag" : undefined;
     case "release":
-      return pastTap(p, i) ? "throw" : "tap";
+      return beyond(p, i) ? "throw" : "tap";
     case "cancel":
       return "cancel";
     default:
@@ -121,11 +121,8 @@ function judge(p: Press, i: DragInput): Verdict | undefined {
   }
 }
 
-/**
- * Moved the threshold distance (straight line) or held the threshold time: no longer a tap. Both inclusive. Also how
- * the hand tells a tap on the dim (systems/hand, nest-ui.md U12).
- */
-export function pastTap(p: Press, at: Press): boolean {
+/** Moved the threshold distance (straight line) or held the threshold time: no longer a tap. Both inclusive. */
+function beyond(p: Press, at: Press): boolean {
   return Math.hypot(at.x - p.x, at.y - p.y) >= INPUT.tapMaxMovePx || at.t - p.t >= INPUT.tapMaxMs;
 }
 

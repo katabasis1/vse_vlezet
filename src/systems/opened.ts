@@ -38,15 +38,10 @@ export class Opened {
     private readonly tuning: OpenTuning = OPEN_TUNING,
   ) {}
 
-  /**
-   * A tapped bag opens (U1); the win closes them all (U14); after undo and reset (U12) a bag no longer in the one before
-   * it closes. The scene clears the bus on shutdown.
-   */
+  /** A tapped bag opens (U1); the win closes them all (U14). The scene clears the bus on shutdown. */
   listen(bus: EventBus): void {
     bus.on("bag:open", (e) => this.open(e.idx));
     bus.on("level:complete", () => this.closeAll());
-    bus.on("history:undo", () => this.prune());
-    bus.on("history:reset", () => this.prune());
   }
 
   /** The bag a drop aims at now (U8): the last one opened, even while it grows. Undefined: the board. */
@@ -65,11 +60,6 @@ export class Opened {
     return [...opening, ...this.leaving.map((w): OpenBag => ({ ...w, phase: "closing" }))];
   }
 
-  /** Opening or open: in the chain. Its items rest on its grid (U7). */
-  has(idx: number): boolean {
-    return this.chain.some((w) => w.idx === idx);
-  }
-
   phase(idx: number): Phase {
     return this.bags().find((b) => b.idx === idx)?.phase ?? "closed";
   }
@@ -79,7 +69,7 @@ export class Opened {
    * a bag closing turns back from where it is (§4). Deeper than maxDepth: nothing happens.
    */
   open(idx: number): void {
-    if (this.has(idx)) return;
+    if (this.chain.some((w) => w.idx === idx)) return;
     const keep = this.chain.findIndex((w) => w.idx === this.hostOf(idx)) + 1;
     if (keep + 1 > this.tuning.maxDepth) return;
     this.closeFrom(keep);
@@ -102,15 +92,6 @@ export class Opened {
   tick(dtMs: number): void {
     this.chain = this.chain.map((w) => ({ idx: w.idx, t: Math.min(1, w.t + dtMs / this.tuning.openMs) }));
     this.leaving = this.leaving.map((w) => ({ idx: w.idx, t: w.t - dtMs / this.tuning.closeMs })).filter((w) => w.t > 0);
-  }
-
-  /**
-   * After undo or reset (U12): the first bag not lying in the one before it closes with all over it. The first bag of
-   * the chain stays open wherever it went, the tray or a closed bag: it is the same item.
-   */
-  private prune(): void {
-    const stray = this.chain.findIndex((w, i) => i > 0 && this.hostOf(w.idx) !== this.chain[i - 1]?.idx);
-    this.closeFrom(stray === -1 ? this.chain.length : stray);
   }
 
   private closeFrom(k: number): void {

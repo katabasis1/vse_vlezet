@@ -18,17 +18,9 @@ const OWN_ZONE = 0.5;
  * Pure: the ghost preview and the drop call the same function, so the ghost never lies.
  */
 export function snap(puzzle: Puzzle, idx: number, rot: Rot, fx: number, fy: number, magnet: number = INPUT.snapMagnetCells): Spot | undefined {
-  return snapWith((x, y) => puzzle.canPlace(idx, x, y, rot), fx, fy, magnet);
-}
-
-/**
- * The same search on any grid: `fits` says whether the piece fits with its frame's top-left at (x, y) of that grid.
- * The open bag's grid uses it (docs/features/nest-ui.md U8): same nearest position, same magnet, in its cells.
- */
-export function snapWith(fits: (x: number, y: number) => boolean, fx: number, fy: number, magnet: number = INPUT.snapMagnetCells): Spot | undefined {
   const nearest = { x: roundHalfUp(fx), y: roundHalfUp(fy) };
-  if (fits(nearest.x, nearest.y)) return nearest;
-  return around(fx, fy, OWN_ZONE + magnet).find((s) => fits(s.x, s.y));
+  if (puzzle.canPlace(idx, nearest.x, nearest.y, rot)) return nearest;
+  return around(fx, fy, OWN_ZONE + magnet).find((s) => puzzle.canPlace(idx, s.x, s.y, rot));
 }
 
 /** Math.floor(v + 0.5) rounds a half up and never gives −0 (Math.round(−0.4) does). */
