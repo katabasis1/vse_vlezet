@@ -1,0 +1,5 @@
+# pip constraints for the real crapper/dryer/mutator in CI (.github/workflows/quality.yml, DECISIONS D-035).
+# tree-sitter-language-pack 2.0.0 (2026-12-04) removed the free functions download() and get_parser(),
+# which the tools import; their pyproject only asks for >=0.7. Drop this pin once they move to 2.x
+# (unclebob/crapper#57, unclebob/dryer#36).
+tree-sitter-language-pack<2

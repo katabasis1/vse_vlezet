@@ -31,6 +31,8 @@ cp "$POD/vendor/phaser-4.2.1/package.json" node_modules/phaser/
 
 git config --global --add safe.directory '*' >/dev/null 2>&1 || true
 if [ -d .git ]; then
+  # A zip keeps no empty folders: without .git/refs git does not see the repo (all refs are in packed-refs).
+  mkdir -p .git/refs/heads .git/refs/tags
   git config core.fileMode false  # the Pod mount keeps no exec bit
   git config user.name  >/dev/null 2>&1 || git config user.name  "vse-vlezet agent"
   git config user.email >/dev/null 2>&1 || git config user.email "agent@vse-vlezet.local"

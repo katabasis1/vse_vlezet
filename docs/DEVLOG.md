@@ -2,6 +2,13 @@
 
 Новые записи сверху. Формат: дата · подэтап · что сделано · файлы · решения.
 
+## 2026-12-23 · S2.2h2c0: CI quality — пин tree-sitter-language-pack
+
+- Разбор красного CI на `main` 5b6100c: `check` и `pages` зелёные, в `quality` наш рычаг и 701 тест прошли, а crapper, dryer и mutator упали с `ImportError: cannot import name 'download' from 'tree_sitter_language_pack'` (аннотации `tools/ci-step.ts` читаются без входа в GitHub). Причина — пакет 2.0.0 убрал `download` и `get_parser`, инструменты просят `>=0.7`, pip ставит 2.2.0.
+- Починка (D-035): `PIP_CONSTRAINT` в работе `quality` → `tools/quality/pip-constraints.txt` (`tree-sitter-language-pack<2`). Проверка — только прогон на GitHub: в Computer нет pip-сети.
+- Заодно `tools/sandbox-setup.sh` создаёт `.git/refs/{heads,tags}`: zip не хранит пустых папок, и git не видел репозиторий из архива Pod (все ссылки в `packed-refs`), из-за чего setup падал на `git config`.
+- Дальше: S2.2h2c1 — логика кнопки «повернуть».
+
 ## 2026-12-23 · S2.2h2b2: мягкий край затемнения
 
 - 54f145f: затемнение раскрытой сумки уходит за рамку на `NESTUI.dimEdge` 0,15 клетки поля и спадает слоями без ступенек; лоток не темнеет никогда — `dimEdge` обрывает край у зазора до лотка, при касании край резкий. `rimShade` стал `fadeOut`: тот же помощник рисует ободок стенок колодца и край затемнения.

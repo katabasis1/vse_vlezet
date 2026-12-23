@@ -15,6 +15,9 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     continue-on-error: true
+    env:
+      # The tools' own .venv installs pick the newest pack; 2.x dropped download/get_parser they import (D-035).
+      PIP_CONSTRAINT: ${{ github.workspace }}/tools/quality/pip-constraints.txt
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
