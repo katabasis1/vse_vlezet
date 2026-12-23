@@ -1,4 +1,4 @@
-import { type BoardLayout, type Point, toCells, toPx } from "../components/footprint";
+import type { BoardLayout, Point } from "../components/footprint";
 import { INPUT, NESTUI } from "../config/tuning";
 import type { Puzzle } from "../core/puzzle";
 import type { Cell, Rot } from "../core/shape";
@@ -63,33 +63,8 @@ export function innerCell(g: OpenGrid, cell: Cell): Cell {
 
 /** Top-left inner cell of a frame drawn on screen (screen cells): where its item lies inside (Loc x, y). */
 export function innerFrame(g: OpenGrid, frame: Rect): Point {
-  return turnFrame(frame, (c) => innerCell(g, c));
-}
-
-/** Top-left screen cell of a frame lying inside (inner cells, Loc x, y): where its item is drawn on the grid. */
-export function screenFrame(g: OpenGrid, frame: Rect): Point {
-  return turnFrame(frame, (c) => screenCell(g, c));
-}
-
-/** How big the grid draws an item: its cell over the board's cell. */
-export function gridScale(g: OpenGrid, board: BoardLayout): number {
-  return g.layout.cellPx / board.cellPx;
-}
-
-/**
- * A frame on the grid (screen cells, maybe fractional) as the board sees it: a frame of the same size, board cells, with
- * the same middle on screen. Drawn there at gridScale, the item covers its grid cells (the tray's rule, trayFrame).
- */
-export function boardFrame(g: OpenGrid, board: BoardLayout, at: Point, size: Size): Point {
-  const mid = toPx(g.layout, at.x + size.w / 2, at.y + size.h / 2);
-  const c = toCells(board, mid.x, mid.y);
-  return { x: c.x - size.w / 2, y: c.y - size.h / 2 };
-}
-
-/** The top-left corner of a frame after `turn` maps each of its cells. */
-function turnFrame(frame: Rect, turn: (c: Cell) => Cell): Point {
-  const [ax, ay] = turn([frame.x, frame.y]);
-  const [bx, by] = turn([frame.x + frame.w - 1, frame.y + frame.h - 1]);
+  const [ax, ay] = innerCell(g, [frame.x, frame.y]);
+  const [bx, by] = innerCell(g, [frame.x + frame.w - 1, frame.y + frame.h - 1]);
   return { x: Math.min(ax, bx), y: Math.min(ay, by) };
 }
 
