@@ -46,6 +46,10 @@ describe("Catalog: inner grids and scale (docs/features/nesting.md N1, N2)", () 
     expect(hook?.cells).toEqual([[0, 0], [0, 1], [1, 1], [2, 1]]);
     expect(hook?.walls).toEqual([[1, 0], [2, 0]]);
   });
+  test("a wall in the left column counts too", () => {
+    const cup = new Catalog([{ id: "cup", shape: ["XX"], inner: { shape: [".X", "XX"] } }]).get("cup").inner;
+    expect(cup?.walls).toEqual([[0, 0]]);
+  });
   test("half-cell grids and half-cell items keep their scale", () => {
     expect(catalog.get("case").inner?.scale).toBe(0.5);
     expect(catalog.get("ring").scale).toBe(0.5);

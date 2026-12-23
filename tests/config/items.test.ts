@@ -20,4 +20,18 @@ describe("catalog v0 (GDD §4)", () => {
     expect(catalog.get("rainboot").rots).toHaveLength(4);
     expect(catalog.get("pie").rots).toHaveLength(1);
   });
+  test("containers have their inner grids, everything else has none (GDD §3–4, nesting.md §7)", () => {
+    const catalog = new Catalog(ITEMS);
+    const inner = Object.fromEntries(
+      catalog.ids().flatMap((id) => {
+        const g = catalog.get(id).inner;
+        return g ? [[id, { w: g.w, h: g.h, open: g.cells.length, scale: g.scale }]] : [];
+      }),
+    );
+    expect(inner).toEqual({
+      valenok: { w: 1, h: 1, open: 1, scale: 1 },
+      bubblebox: { w: 2, h: 1, open: 2, scale: 1 },
+      teapot: { w: 1, h: 1, open: 1, scale: 1 },
+    });
+  });
 });
