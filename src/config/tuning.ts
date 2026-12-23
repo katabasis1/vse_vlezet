@@ -324,6 +324,13 @@ export const NESTUI = {
   viewShare: 0.7,
   /** An open cell is at most this many board cells (U7): a 1×1 boot does not fill the screen. STARTING. "Too big" → 1.25. */
   maxCellScale: 1.5,
+  /**
+   * Carrying out (U8): the point an item is held by stays over the dim past the open grid's edge this long, ms, and the
+   * top bag closes, the item still in hand. STARTING. Test: nest-ui.md §6 "carrying out", 3 of 5 take an item out
+   * straight onto the board unprompted. Fail (bags close by accident while moving inside or on the way from the tray)
+   * → 450; fail ("waits too long") → 200.
+   */
+  leaveMs: 300,
 } as const;
 
 /** Level data limits. Checked once when a chapter file is parsed (src/core/level.ts). */
