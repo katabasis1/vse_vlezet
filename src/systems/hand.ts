@@ -1,7 +1,5 @@
 import { type DragEffect, type DragInput, type DragState, dragStep, IDLE } from "../components/drag";
 import { frameUnderFinger, grabOffset, growGrab, type Point, toCells } from "../components/footprint";
-import { autoSpot } from "../core/nest";
-import type { Spot } from "../core/puzzle";
 import type { Session } from "../core/session";
 import { bounds, nextRot, type Rot } from "../core/shape";
 import { snap } from "../core/snap";
@@ -20,15 +18,6 @@ interface Held {
   grab: Point;
   rot: Rot;
 }
-
-type InsideSpot = Extract<Spot, { readonly where: "inside" }>;
-
-/** What a drop of the item in hand would do: where the ghost goes, and for a bag the bag and the spot inside. */
-type Landing = { readonly at: Frame } & (
-  | { readonly fate: Exclude<Fate, "nest" | "full"> }
-  | { readonly fate: "nest"; readonly host: number; readonly spot: InsideSpot }
-  | { readonly fate: "full"; readonly host: number }
-);
 
 const HISTORY = { undo: "history:undo", reset: "history:reset" } as const;
 
@@ -82,16 +71,14 @@ export class Hand {
     return { x: this.finger.x, y: this.finger.y - this.lift * this.layout.board.cellPx };
   }
 
-  /** The size the item rests at: the tray's scale in the tray, full on the board (and full in hand, and inside a bag). */
+  /** The size the item rests at: the tray's scale in the tray, full on the board (and full in hand). */
   restScale(idx: number): number {
     return this.session.puzzle.get(idx).loc.where === "tray" ? this.layout.trayScale : 1;
   }
 
-  /** Board cell, or the middle of its tray slot. Inside a bag: where the outermost bag rests, turned as on screen (U6). */
+  /** Board cell, or the middle of its tray slot. */
   home(idx: number): Frame {
-    const puzzle = this.session.puzzle;
-    const loc = puzzle.get(idx).loc;
-    if (loc.where === "inside") return { ...this.home(loc.host), rot: puzzle.worldRot(idx) };
+    const loc = this.session.puzzle.get(idx).loc;
     if (loc.where === "board") return { x: loc.x, y: loc.y, rot: loc.rot };
     const slot = this.layout.slots[idx];
     if (!slot) throw new Error(`no tray slot for item ${idx}`);
@@ -203,57 +190,32 @@ export class Hand {
   }
 
   private hover(idx: number): void {
-    const l = this.landing(idx, this.frameOf(idx));
-    this.bus.emit("item:hover", { idx, ...l.at, fate: l.fate, ...("host" in l ? { host: l.host } : {}) });
+    const f = this.frameOf(idx);
+    const l = this.landing(idx, f);
+    this.bus.emit("item:hover", { idx, x: l.at.x, y: l.at.y, rot: f.rot, fate: l.fate });
   }
 
   private drop(idx: number): void {
-    const l = this.landing(idx, this.frameOf(idx));
+    const f = this.frameOf(idx);
     this.held = undefined;
-    if (l.fate === "fit") return this.land(idx, { where: "board", ...l.at }, () => this.bus.emit("item:drop", { idx, ...l.at }));
-    if (l.fate === "nest") return this.nest(idx, l.host, l.spot);
-    if (l.fate === "full") this.bus.emit("bag:refuse", { idx: l.host, item: idx });
+    const l = this.landing(idx, f);
+    if (l.fate === "fit") {
+      this.session.put(idx, { where: "board", x: l.at.x, y: l.at.y, rot: f.rot });
+      this.bus.emit("item:drop", { idx, x: l.at.x, y: l.at.y, rot: f.rot });
+      this.checkWin();
+      return;
+    }
     if (l.fate === "tray") this.session.toTray(idx);
     this.step(idx, { kind: "bounce" }, l.fate);
   }
 
-  private nest(idx: number, host: number, spot: InsideSpot): void {
-    this.land(idx, spot, () => this.bus.emit("item:nest", { idx, host, x: spot.x, y: spot.y, rot: spot.rot }));
-  }
-
-  /** Put the item there, tell the view, then see whether that won the level. */
-  private land(idx: number, to: Spot, tell: () => void): void {
-    this.session.put(idx, to);
-    tell();
-    this.checkWin();
-  }
-
-  /**
-   * What a drop of this frame would do: the ghost and the drop ask the same question. A closed bag under the held point
-   * comes first (U3), then the board (snap), then the tray (`overTray`).
-   */
-  private landing(idx: number, f: Frame): Landing {
-    const host = this.bagUnder(idx);
-    if (host >= 0) return this.intoBag(idx, host, f.rot);
+  /** What a drop of this frame would do: the ghost and the drop ask the same question. Over the tray: `overTray`. */
+  private landing(idx: number, f: Frame): { readonly at: Point; readonly fate: Fate } {
     const spot = snap(this.session.puzzle, idx, f.rot, f.x, f.y);
-    if (spot) return { at: { ...spot, rot: f.rot }, fate: "fit" };
+    if (spot) return { at: spot, fate: "fit" };
     const s = this.size(idx, f.rot);
     const tray = overTray(this.layout.tray, this.session.puzzle.board, { x: f.x + s.w / 2, y: f.y + s.h / 2 });
-    return { at: { x: nearest(f.x), y: nearest(f.y), rot: f.rot }, fate: tray ? "tray" : "miss" };
-  }
-
-  /** The ghost frames the bag (U4); autoSpot picks the place inside (N12). */
-  private intoBag(idx: number, host: number, held: Rot): Landing {
-    const spot = autoSpot(this.session.puzzle, idx, host, held);
-    const at = this.home(host);
-    return spot?.where === "inside" ? { at, fate: "nest", host, spot } : { at, fate: "full", host };
-  }
-
-  /** A closed bag (an item with an inner grid) under the point the item is held by, not the item itself. Else -1. */
-  private bagUnder(idx: number): number {
-    const p = this.pivot();
-    const under = this.itemUnder(p.x, p.y, idx);
-    return under >= 0 && this.session.puzzle.get(under).def.inner ? under : -1;
+    return { at: { x: nearest(f.x), y: nearest(f.y) }, fate: tray ? "tray" : "miss" };
   }
 
   /** Turn in hand around the finger: the grab point turns with the frame (clockwise, like shape.rotate). */
@@ -289,16 +251,12 @@ export class Hand {
     });
   }
 
+  /** Item under the finger: the board cell's owner, else the tray item drawn on top there. */
   private hit(x: number, y: number): number {
-    return this.itemUnder(x, y, -1);
-  }
-
-  /** Item under a point, px, other than `skip`: the board cell's owner, else the tray item drawn on top there. */
-  private itemUnder(x: number, y: number, skip: number): number {
     const c = toCells(this.layout.board, x, y);
     const onBoard = this.session.puzzle.itemAt(Math.floor(c.x), Math.floor(c.y));
-    if (onBoard >= 0 && onBoard !== skip) return onBoard;
-    const inTray = this.session.puzzle.items.filter((it) => it.idx !== skip && it.loc.where === "tray" && this.covers(it.idx, c));
+    if (onBoard >= 0) return onBoard;
+    const inTray = this.session.puzzle.items.filter((it) => it.loc.where === "tray" && this.covers(it.idx, c));
     return inTray.at(-1)?.idx ?? -1;
   }
 

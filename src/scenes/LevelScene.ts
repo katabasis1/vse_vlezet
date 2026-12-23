@@ -245,10 +245,8 @@ export class LevelScene extends Phaser.Scene {
   private listen(): void {
     const bus = this.bus;
     bus.on("item:pick", (e) => this.onPick(e.idx));
-    bus.on("item:hover", (e) => this.ghost.show(ghostCells(this.session.puzzle, e.host ?? e.idx, e.x, e.y, e.rot), e.fate));
+    bus.on("item:hover", (e) => this.ghost.show(ghostCells(this.session.puzzle, e.idx, e.x, e.y, e.rot), e.fate));
     bus.on("item:drop", (e) => this.onDrop(e.idx));
-    bus.on("item:nest", (e) => this.onNest(e.idx));
-    bus.on("bag:refuse", (e) => this.deny(this.viewOf(e.idx), () => undefined));
     bus.on("item:return", (e) => this.onReturn(e.idx, e.why));
     bus.on("item:rotate", (e) => this.onRotate(e.idx, e.ok));
     bus.on("history:undo", () => this.snapAll());
@@ -334,16 +332,8 @@ export class LevelScene extends Phaser.Scene {
     this.ghost.hide();
     const v = this.viewOf(idx);
     this.stop(v);
-    if (why === "miss" || why === "full") return this.shakeThen(v, () => this.flyHome(idx));
+    if (why === "miss") return this.shakeThen(v, () => this.flyHome(idx));
     this.flyHome(idx);
-  }
-
-  /** Into a closed bag: the item is only seen as its bag from now on (nest-ui.md U6; the gulp comes in S2.2i). */
-  private onNest(idx: number): void {
-    this.ghost.hide();
-    const v = this.viewOf(idx);
-    this.stop(v);
-    v.root.setVisible(false);
   }
 
   private shakeThen(v: ItemView, then: () => void): void {
@@ -396,11 +386,10 @@ export class LevelScene extends Phaser.Scene {
     this.tweens.add({ targets: v.anim, wiggle: JUICE.rotateDenyDeg, duration: JUICE.rotateDenyMs / 2, yoyo: true, ease: "Sine.easeInOut", onComplete: then });
   }
 
-  /** Undo and reset put everything where Session says, without animation (S7: smooth). Items in bags are not drawn. */
+  /** Undo and reset put everything where Session says, without animation (S7: smooth). */
   private snapAll(): void {
     for (const v of this.views) {
       this.stop(v);
-      v.root.setVisible(this.session.puzzle.get(v.idx).loc.where !== "inside");
       Object.assign(v.anim, this.target(v.idx, 0), { scaleX: 1, scaleY: 1, size: this.hand.restScale(v.idx), lift: 0 });
     }
   }

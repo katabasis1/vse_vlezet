@@ -1,14 +1,11 @@
 import type { Loc } from "../core/puzzle";
 import type { Rot } from "../core/shape";
 
-/**
- * What a drop here would do: fit = stands on these cells, miss = shakes "no" and flies home, tray = back to the tray,
- * nest = goes into the closed bag under it, full = that bag cannot take it (docs/features/nest-ui.md U3).
- */
-export type Fate = "fit" | "miss" | "tray" | "nest" | "full";
+/** What a drop here would do: fit = stands on these cells, miss = shakes "no" and flies home, tray = back to the tray. */
+export type Fate = "fit" | "miss" | "tray";
 
-/** Why an item flies home: a miss or a full bag shakes "no" first (docs/vfx/lift-drop, docs/vfx/gulp). */
-export type ReturnWhy = Exclude<Fate, "fit" | "nest"> | "cancel";
+/** Why an item flies home: only a miss shakes "no" first (docs/vfx/lift-drop). */
+export type ReturnWhy = Exclude<Fate, "fit"> | "cancel";
 
 /** Where a picked item came from. */
 export type From = Loc["where"];
@@ -20,25 +17,10 @@ export type From = Loc["where"];
 export interface GameEvents {
   "level:loaded": { readonly levelId: string };
   "item:pick": { readonly idx: number; readonly from: From };
-  /**
-   * The ghost: cells where a drop now would land (`fit`) or the nearest ones (`miss`); `tray` draws no ghost.
-   * `nest`/`full`: `host` is the bag aimed at, x, y, rot its frame (on the board or in the tray).
-   */
-  "item:hover": {
-    readonly idx: number;
-    readonly x: number;
-    readonly y: number;
-    readonly rot: Rot;
-    readonly fate: Fate;
-    readonly host?: number;
-  };
+  /** The ghost: cells where a drop now would land (`fit`) or the nearest ones (`miss`); `tray` draws no ghost. */
+  "item:hover": { readonly idx: number; readonly x: number; readonly y: number; readonly rot: Rot; readonly fate: Fate };
   "item:drop": { readonly idx: number; readonly x: number; readonly y: number; readonly rot: Rot };
-  /** An item went into a bag: its place on the bag's inner grid (docs/vfx/gulp). */
-  "item:nest": { readonly idx: number; readonly host: number; readonly x: number; readonly y: number; readonly rot: Rot };
-  /** The bag `idx` would not take `item` (no room, or a rule says no): the bag wobbles (nest-ui.md U10). */
-  "bag:refuse": { readonly idx: number; readonly item: number };
-  /** `why`: miss = dropped where it does not fit (shake first), full = a bag refused it (shake first), tray = dropped
-   * over the tray, cancel = interrupted. */
+  /** `why`: miss = dropped where it does not fit (shake first), tray = dropped over the tray, cancel = interrupted. */
   "item:return": { readonly idx: number; readonly why: ReturnWhy };
   "item:rotate": { readonly idx: number; readonly rot: Rot; readonly ok: boolean };
   "history:undo": Record<string, never>;
