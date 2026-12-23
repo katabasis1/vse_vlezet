@@ -28,8 +28,11 @@ export type DragInput =
   | { readonly kind: "tick"; readonly t: number }
   | { readonly kind: "turn" | "cancel" | "bounce" | "tweenEnd" };
 
-/** What the input system should do; it turns these into Session commands and EventBus events. */
-export type DragEffect = "pick" | "hover" | "drop" | "rotate" | "return";
+/** What the input system should do; it turns these into Session commands and EventBus events. `open`: open the bag. */
+export type DragEffect = "pick" | "hover" | "drop" | "rotate" | "return" | "open";
+
+/** What a tap does to the item (D-033, docs/features/nest-ui.md U1): a container opens, any other item turns. */
+export type TapMeans = "turn" | "open";
 
 export interface DragStep {
   readonly state: DragState;
@@ -40,24 +43,27 @@ export const IDLE: DragState = { kind: "idle" };
 const DRAGGING: DragState = { kind: "dragging" };
 const RETURNING: DragState = { kind: "returning" };
 
-/** Component of an item the player can move. Rotation goes through the same automaton (tap = turn). */
+/** Component of an item the player can move. Rotation goes through the same automaton (tap = turn, on a bag = open). */
 export const Draggable = defineComponent<DragState>("Draggable");
 
-/** One input in, the next state and effects out. Pure; an input that means nothing here changes nothing. */
-export function dragStep(state: DragState, input: DragInput): DragStep {
-  return next(state, input) ?? { state, effects: [] };
+/**
+ * One input in, the next state and effects out. Pure; an input that means nothing here changes nothing.
+ * `tap`: what a tap does to this item. A bag opens at once and rests: the open view is another automaton (systems/opened).
+ */
+export function dragStep(state: DragState, input: DragInput, tap: TapMeans = "turn"): DragStep {
+  return next(state, input, tap) ?? { state, effects: [] };
 }
 
-function next(s: DragState, i: DragInput): DragStep | undefined {
+function next(s: DragState, i: DragInput, tap: TapMeans): DragStep | undefined {
   switch (s.kind) {
     case "idle":
       return fromIdle(i);
     case "pressed":
-      return afterPress(PRESSED, judge(s.press, i));
+      return afterPress(pressed(tap), judge(s.press, i));
     case "dragging":
       return fromDragging(i);
     case "rotating":
-      return fromRotating(s, i);
+      return fromRotating(s, i, tap);
     case "returning":
       return i.kind === "tweenEnd" ? to(IDLE) : undefined;
   }
@@ -83,9 +89,9 @@ function fromDragging(i: DragInput): DragStep | undefined {
 
 type Rotating = Extract<DragState, { kind: "rotating" }>;
 
-function fromRotating(s: Rotating, i: DragInput): DragStep | undefined {
+function fromRotating(s: Rotating, i: DragInput, tap: TapMeans): DragStep | undefined {
   if (i.kind === "tweenEnd") return endTurn(s);
-  if (s.press) return afterPress(duringTurn(s.queued), judge(s.press, i));
+  if (s.press) return afterPress(duringTurn(s.queued, tap), judge(s.press, i));
   if (i.kind === "press") return to({ kind: "rotating", queued: s.queued, press: pressOf(i) });
   if (i.kind === "turn") return to({ kind: "rotating", queued: true });
   return undefined;
@@ -120,16 +126,22 @@ function beyond(p: Press, at: Press): boolean {
   return Math.hypot(at.x - p.x, at.y - p.y) >= INPUT.tapMaxMovePx || at.t - p.t >= INPUT.tapMaxMs;
 }
 
-const PRESSED: Record<Verdict, DragStep> = {
-  drag: to(DRAGGING, "pick", "hover"),
-  throw: to(IDLE, "pick", "drop"),
-  tap: to({ kind: "rotating", queued: false }, "rotate"),
-  cancel: to(IDLE),
+const TAPPED: Record<TapMeans, DragStep> = {
+  turn: to({ kind: "rotating", queued: false }, "rotate"),
+  open: to(IDLE, "open"),
 };
 
-/** A press during a turn: a tap takes the one queue slot, a cancel keeps whatever was queued. */
-function duringTurn(queued: boolean): Record<Verdict, DragStep> {
-  return { ...PRESSED, tap: to({ kind: "rotating", queued: true }), cancel: to({ kind: "rotating", queued }) };
+function pressed(tap: TapMeans): Record<Verdict, DragStep> {
+  return { drag: to(DRAGGING, "pick", "hover"), throw: to(IDLE, "pick", "drop"), tap: TAPPED[tap], cancel: to(IDLE) };
+}
+
+/**
+ * A press during a turn: a tap that turns takes the one queue slot, a tap that opens opens at once and lets the turn
+ * finish; a cancel keeps whatever was queued.
+ */
+function duringTurn(queued: boolean, tap: TapMeans): Record<Verdict, DragStep> {
+  const tapped = tap === "open" ? to({ kind: "rotating", queued }, "open") : to({ kind: "rotating", queued: true });
+  return { ...pressed(tap), tap: tapped, cancel: to({ kind: "rotating", queued }) };
 }
 
 function afterPress(table: Record<Verdict, DragStep>, verdict: Verdict | undefined): DragStep | undefined {

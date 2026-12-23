@@ -37,7 +37,17 @@ function setup(over: Partial<LevelData> = {}) {
     throw e;
   });
   const log: Log = [];
-  const names: EventName[] = ["item:pick", "item:hover", "item:drop", "item:nest", "item:return", "bag:refuse", "level:complete"];
+  const names: EventName[] = [
+    "item:pick",
+    "item:hover",
+    "item:drop",
+    "item:nest",
+    "item:return",
+    "item:rotate",
+    "bag:refuse",
+    "bag:open",
+    "level:complete",
+  ];
   for (const n of names) bus.on(n, (d: GameEvents[typeof n]) => log.push([n, d]));
   const hand = new Hand(session, bus, LAYOUT, () => 0);
   return { session, hand, log, puzzle: session.puzzle };
@@ -132,5 +142,41 @@ describe("hand: drop on a closed bag (nest-ui.md U3)", () => {
     hand.down(px(0.5), px(1.5), 0, 0);
     hand.move(px(1.5), px(1.5), 10);
     expect(log[0]).toEqual(["item:pick", { idx: 0, from: "board" }]);
+  });
+});
+
+describe("hand: a tap on a bag opens it (D-033, nest-ui.md U1)", () => {
+  const tap = (hand: Hand, at: { x: number; y: number }) => {
+    hand.down(at.x, at.y, 0, 0);
+    hand.up(at.x, at.y, 10);
+  };
+
+  test("a tap on a bag on the board says bag:open and leaves the bag as it lies", () => {
+    const { session, hand, log, puzzle } = setup();
+    session.put(0, BOOT_ON_BOARD);
+    tap(hand, { x: px(0.5), y: px(0.5) });
+    expect(log).toEqual([["bag:open", { idx: 0 }]]);
+    expect(puzzle.get(0).loc).toEqual(BOOT_ON_BOARD);
+    expect(hand.state(0).kind).toBe("idle");
+    expect(session.moves).toBe(1);
+  });
+
+  test("a bag in the tray opens too", () => {
+    const { hand, log } = setup();
+    tap(hand, { x: px(1.5), y: px(4) });
+    expect(log).toEqual([["bag:open", { idx: 0 }]]);
+  });
+
+  test("the right button or the wheel still turn a bag (U1)", () => {
+    const { session, hand, log } = setup();
+    session.put(0, BOOT_ON_BOARD);
+    hand.turnAt(px(0.5), px(0.5));
+    expect(log).toEqual([["item:rotate", { idx: 0, rot: 1, ok: true }]]);
+  });
+
+  test("a tap on an item that holds nothing turns it, as in S1", () => {
+    const { hand, log } = setup();
+    tap(hand, SLOT1);
+    expect(log).toEqual([["item:rotate", { idx: 1, rot: 1, ok: true }]]);
   });
 });

@@ -1,4 +1,4 @@
-import { type DragEffect, type DragInput, type DragState, dragStep, IDLE } from "../components/drag";
+import { type DragEffect, type DragInput, type DragState, dragStep, IDLE, type TapMeans } from "../components/drag";
 import { frameUnderFinger, grabOffset, growGrab, type Point, toCells } from "../components/footprint";
 import { autoSpot } from "../core/nest";
 import type { Spot } from "../core/puzzle";
@@ -173,7 +173,7 @@ export class Hand {
   }
 
   private step(idx: number, input: DragInput, why: ReturnWhy = "cancel"): void {
-    const out = dragStep(this.state(idx), input);
+    const out = dragStep(this.state(idx), input, this.tapOf(idx));
     this.states.set(idx, out.state);
     for (const effect of out.effects) this.apply(idx, effect, out.state, why);
   }
@@ -191,7 +191,14 @@ export class Hand {
       case "return":
         this.held = undefined;
         return this.bus.emit("item:return", { idx, why });
+      case "open":
+        return this.bus.emit("bag:open", { idx });
     }
+  }
+
+  /** A tap opens a bag and turns anything else (D-033). */
+  private tapOf(idx: number): TapMeans {
+    return this.session.puzzle.get(idx).def.inner ? "open" : "turn";
   }
 
   private pick(idx: number): void {

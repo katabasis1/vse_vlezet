@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type DragEffect, type DragInput, type DragState, dragStep, IDLE } from "../../src/components/drag";
+import { type DragEffect, type DragInput, type DragState, dragStep, IDLE, type TapMeans } from "../../src/components/drag";
 import { INPUT } from "../../src/config/tuning";
 
 const PX = INPUT.tapMaxMovePx;
@@ -15,11 +15,11 @@ const bounce: DragInput = { kind: "bounce" };
 const tweenEnd: DragInput = { kind: "tweenEnd" };
 
 /** Feed inputs one by one; return the final state kind and the effects of each step. */
-function play(inputs: DragInput[], from: DragState = IDLE): { kind: DragState["kind"]; steps: DragEffect[][] } {
+function play(inputs: DragInput[], from: DragState = IDLE, tap?: TapMeans): { kind: DragState["kind"]; steps: DragEffect[][] } {
   let state = from;
   const steps: DragEffect[][] = [];
   for (const input of inputs) {
-    const out = dragStep(state, input);
+    const out = dragStep(state, input, tap);
     state = out.state;
     steps.push([...out.effects]);
   }
@@ -176,6 +176,42 @@ describe("drag automaton: resting", () => {
     expect(play([press(), move(PX, PX, 1), tick(MS), release(), turn, cancel, bounce], from)).toEqual({
       kind: "returning",
       steps: [[], [], [], [], [], [], []],
+    });
+  });
+});
+
+describe("drag automaton: a tap on a container opens it (D-033, nest-ui.md U1)", () => {
+  const bag = (inputs: DragInput[]) => play(inputs, IDLE, "open");
+
+  test("a short still press opens the bag at once: no turn, nothing to wait for", () => {
+    expect(bag([press(), release(3, 4, MS - 1)])).toEqual({ kind: "idle", steps: [[], ["open"]] });
+  });
+
+  test("a bag is dragged, thrown and cancelled like any item", () => {
+    expect(bag([press(5, 5), move(5 + PX, 5, 10), release(40, 40, 30)]).steps).toEqual([[], ["pick", "hover"], ["drop"]]);
+    expect(bag([press(), release(0, 0, MS)]).steps).toEqual([[], ["pick", "drop"]]);
+    expect(bag([press(), cancel])).toEqual({ kind: "idle", steps: [[], []] });
+  });
+
+  test("R, the wheel or the right button still turn a bag (U1)", () => {
+    expect(bag([turn, tweenEnd])).toEqual({ kind: "idle", steps: [["rotate"], []] });
+  });
+
+  test("a tap during a turn opens at once and lets the turn finish", () => {
+    expect(bag([turn, press(), release(0, 0, 1), tweenEnd])).toEqual({ kind: "idle", steps: [["rotate"], [], ["open"], []] });
+  });
+
+  test("a tap during a turn keeps the turn already queued", () => {
+    expect(bag([turn, turn, press(), release(0, 0, 1), tweenEnd, tweenEnd])).toEqual({
+      kind: "idle",
+      steps: [["rotate"], [], [], ["open"], ["rotate"], []],
+    });
+  });
+
+  test("a press held past the end of a turn and let go quickly opens", () => {
+    expect(bag([turn, press(0, 0, 0), tweenEnd, release(0, 0, MS - 1)])).toEqual({
+      kind: "idle",
+      steps: [["rotate"], [], [], ["open"]],
     });
   });
 });

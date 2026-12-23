@@ -309,6 +309,21 @@ export const NESTUI = {
   /** The dots: radius and step between centres, shares of the icon side. STARTING. Fail (reads as one blot) → step 0.32. */
   moreDotR: 0.09,
   moreDotStep: 0.28,
+  /**
+   * Opening of a bag: its inner grid grows from the bag over the board (U7, docs/vfx/bag-open), ms. STARTING, after
+   * JUICE.returnMs 260 (docs/vfx/lift-drop). Test: nest-ui.md §6, level 6 on a phone. Fail ("slow") → 160; fail ("where
+   * did the grid come from?") → 300.
+   */
+  openMs: 220,
+  /** Closing: the grid goes back into the bag, ms. STARTING, shorter than openMs: leaving is not news. Same test → 120 / 220. */
+  closeMs: 160,
+  /**
+   * The open grid fits in this share of the board's width and height (U7). STARTING. Test: on 360×640 the open grid
+   * covers neither the buttons nor the tray (nest-ui.md §7). Fail → 0.6.
+   */
+  viewShare: 0.7,
+  /** An open cell is at most this many board cells (U7): a 1×1 boot does not fill the screen. STARTING. "Too big" → 1.25. */
+  maxCellScale: 1.5,
 } as const;
 
 /** Level data limits. Checked once when a chapter file is parsed (src/core/level.ts). */
