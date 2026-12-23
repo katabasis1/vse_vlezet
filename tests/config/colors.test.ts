@@ -28,10 +28,14 @@ describe("engine colours (ART_BIBLE §4)", () => {
     expect(contrastRatio(COLORS.outline, COLORS.box)).toBeGreaterThanOrEqual(WCAG_NON_TEXT);
   });
   test("cream button icons read on every button colour with the outline around them (engine disc)", () => {
-    for (const b of [COLORS.buttonUndo, COLORS.buttonReset, COLORS.buttonNext, COLORS.buttonHint]) {
+    for (const b of [COLORS.buttonUndo, COLORS.buttonReset, COLORS.buttonNext, COLORS.buttonHint, COLORS.buttonRotate]) {
       expect(contrastRatio(COLORS.outline, b)).toBeGreaterThanOrEqual(WCAG_NON_TEXT);
     }
     expect(contrastRatio(COLORS.outline, COLORS.icon)).toBeGreaterThanOrEqual(WCAG_NON_TEXT);
+  });
+  test("the turn button of an open bag is coral, unlike undo and reset (docs/vfx/bag-open «Кнопка «повернуть»»)", () => {
+    expect(COLORS.buttonRotate).toBe(PALETTE.coral);
+    expect([COLORS.buttonUndo, COLORS.buttonReset, COLORS.buttonNext]).not.toContain(COLORS.buttonRotate);
   });
   test("a button stands out on the floor by its outline, whatever its fill (teal on wood is 1.1:1)", () => {
     expect(contrastRatio(COLORS.outline, COLORS.floor)).toBeGreaterThanOrEqual(WCAG_NON_TEXT);

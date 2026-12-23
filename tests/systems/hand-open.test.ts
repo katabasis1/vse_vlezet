@@ -193,6 +193,72 @@ describe("hand in the open view: a tap on the dim closes the top bag (U12, U13)"
   });
 });
 
+describe("hand in the open view: the turn button (U11)", () => {
+  test("turns the open bag as a right click would: Session turns it, its contents turn along, the grid follows", () => {
+    const { hand, log, opened, puzzle } = setup();
+    opened.open(BAG);
+    hand.turnOpen();
+    expect(log).toEqual([["item:rotate", { idx: BAG, rot: 1, ok: true }]]);
+    expect(puzzle.get(BAG).loc).toEqual({ where: "board", x: 2, y: 2, rot: 1 });
+    expect(opened.top).toBe(BAG);
+    hand.tweenEnd(BAG);
+    lift(hand, onGrid(1, 1));
+    expect(log[1]).toEqual(["item:pick", { idx: DOT, from: "inside" }]);
+  });
+
+  test("two bags open (U13): it turns the top one, inside the bag under it", () => {
+    const { session, hand, log, opened, puzzle } = setup();
+    session.toTray(DOT);
+    opened.open(BAG);
+    opened.open(BOOT);
+    hand.turnOpen();
+    expect(log).toEqual([["item:rotate", { idx: BOOT, rot: 1, ok: true }]]);
+    expect(puzzle.get(BOOT).loc.rot).toBe(1);
+    expect(puzzle.get(BAG).loc.rot).toBe(0);
+  });
+
+  test("no room for the turned bag: refused, the view shakes it (U10), nothing moves, it stays open", () => {
+    const { hand, log, opened, puzzle } = setup();
+    opened.open(BAG);
+    opened.open(BOOT);
+    hand.turnOpen();
+    expect(log).toEqual([["item:rotate", { idx: BOOT, rot: 0, ok: false }]]);
+    expect(puzzle.get(BOOT).loc).toEqual({ where: "inside", host: BAG, x: 0, y: 0, rot: 0 });
+    expect(opened.top).toBe(BOOT);
+  });
+
+  test("tapped again while it turns: the second turn waits for the first, like taps on an item", () => {
+    const { hand, log, opened } = setup();
+    opened.open(BAG);
+    hand.turnOpen();
+    hand.turnOpen();
+    expect(log).toHaveLength(1);
+    hand.tweenEnd(BAG);
+    expect(log[1]).toEqual(["item:rotate", { idx: BAG, rot: 2, ok: true }]);
+  });
+
+  test("a move like any turn: counted, and undo puts it back", () => {
+    const { session, hand, opened, puzzle } = setup();
+    const before = session.moves;
+    opened.open(BAG);
+    hand.turnOpen();
+    hand.tweenEnd(BAG);
+    expect(session.moves).toBe(before + 1);
+    hand.undo();
+    expect(puzzle.get(BAG).loc.rot).toBe(0);
+  });
+
+  test("nothing open, or the bag closing: nothing turns", () => {
+    const { hand, log, opened, puzzle } = setup();
+    hand.turnOpen();
+    opened.open(BAG);
+    opened.closeTop();
+    hand.turnOpen();
+    expect(log).toEqual([]);
+    expect(puzzle.get(BAG).loc.rot).toBe(0);
+  });
+});
+
 describe("hand in the open view: where items rest (U7)", () => {
   test("an item in the open bag rests on its grid: the board frame with the same middle, at the grid's scale", () => {
     const { hand, opened } = setup();

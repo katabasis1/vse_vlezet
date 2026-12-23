@@ -22,7 +22,7 @@ const GRID = { x: 60, y: 60, w: 280, h: 140 };
 /** The grid shrunk into the bag: 100 / 280 of it, the narrower side decides. */
 const FIT = 100 / 280;
 
-const bag = (phase: OpenBag["phase"], t: number): OpenBag => ({ idx: 0, t, phase });
+const bag = (phase: OpenBag["phase"], t: number): OpenBag => (phase === "closing" ? { idx: 0, t, phase, from: 1 } : { idx: 0, t, phase });
 
 describe("open view: where things are drawn", () => {
   test("an item's picture as it rests: its frame's middle, its size at the scale it rests at", () => {

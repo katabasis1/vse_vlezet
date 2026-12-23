@@ -54,9 +54,10 @@ export function frameLook(kind: ContainerKind, loaded: (key: string) => boolean,
 /**
  * Round buttons (docs/features/buttons.md, D-027): one picture each in public/assets/buttons/<id>.webp, written by
  * tools/art/button.py — the whole button, disc and icon. "Again" on the result card is the reset button; hint waits
- * for S3.4. tests/config/assets.test.ts keeps this list equal to the files on disk.
+ * for S3.4; rotate turns the open bag (nest-ui.md U11) and stands under its grid, not in the band.
+ * tests/config/assets.test.ts keeps this list equal to the files on disk.
  */
-export const BUTTONS = ["undo", "reset", "next", "hint"] as const;
+export const BUTTONS = ["undo", "reset", "next", "hint", "rotate"] as const;
 export type ButtonId = (typeof BUTTONS)[number];
 
 export const buttonArtUrl = (id: ButtonId): string => `assets/buttons/${id}.webp`;

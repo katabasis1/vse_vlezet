@@ -411,6 +411,20 @@ export const NESTUI = {
   tapSquashMs: 50,
   /** Back to whole in this, cubic.out, ms (row «Движение»). Fail ("rubbery") → 70. */
   tapBackMs: 100,
+  /*
+   * The "turn" button under an open grid (U11, docs/vfx/bag-open rows «Кнопка «повернуть»» and «Движение»), board cells
+   * unless said otherwise. STARTING, measured on target_open-peak.png. Test for all: S2.2h2d, a storyboard frame next to
+   * the target, in grey too; nest-ui.md §6 on a phone, "how do you turn the open boot?" 4 of 5 find the button. The disc
+   * stays on the box frame on every reference screen (tests/systems/turn-button.test.ts).
+   */
+  /** Its diameter. Fail ("not seen") → 0.85 with turnBelow 0.2: its bottom edge stays where it is, on the box. */
+  turnSize: 0.76,
+  /** Its middle this far under the well's bottom edge: it overlaps the wall. Fail ("covers the grid") → 0.32. */
+  turnBelow: 0.26,
+  /** It pops when the opening is this far (share of openMs), back.out like the grid (openBack). Fail ("late") → 0.5. */
+  turnFrom: 0.7,
+  /** Closing, it leaves first, cubic.in in this, ms (under closeMs). Fail ("lingers") → 60. */
+  turnOutMs: 80,
 } as const;
 
 /** Colours of a well's walls (docs/vfx/bag-open, row «Колодец сумки»). */
@@ -496,6 +510,11 @@ export const COLORS = {
   buttonReset: 0x6fa8dc,
   buttonNext: 0x7cc6a4,
   buttonHint: 0x63ac93,
+  /**
+   * The open bag's "turn" button (nest-ui.md U11): PALETTE.coral, as on docs/vfx/bag-open/target_open-peak.png (measured
+   * #F5705C, row «Кнопка «повернуть»»), so it differs from undo and reset by colour as well as by its sign.
+   */
+  buttonRotate: 0xe8735a,
   icon: 0xfff1d6,
   /** Warm glow around the tap's ring (docs/vfx/bag-open «Свечение»): halfway between `icon` and PALETTE.sunflower. */
   tapGlow: 0xfad484,

@@ -1,5 +1,6 @@
 """Agent's temporary button pictures, drawn in code after the buttons of style board CA (docs/features/buttons.md, D-027).
-  python3 tools/art/button_temp.py [OUT_DIR]     writes OUT_DIR/<id>.png for every id in BUTTONS (default /tmp/buttons-temp)
+  python3 tools/art/button_temp.py [OUT_DIR [ID…]]   writes OUT_DIR/<id>.png for every id in BUTTONS, or only the IDs
+                                                     given (default /tmp/buttons-temp)
 Then: python3 tools/art/button.py <id> OUT_DIR/<id>.png — the same check and cut as for a ChatGPT picture.
 
 The look, measured on docs/art/style-boards/CA-vector-toy.jpg (orange undo, teal hint, disc radius ~43 px there):
@@ -187,7 +188,30 @@ def bulb_extras(cx, cy, u):
     return grooves, filament, rays
 
 
-ICONS = {"undo": icon_undo, "reset": icon_reset, "next": icon_next, "hint": icon_hint}
+def corner(cx, cy, a0, rho):
+    """A quarter of a rounded corner: 90 degrees clockwise from a0 around (cx, cy); reversed, it runs anticlockwise."""
+    return arc_pts(cx, cy, rho, a0, a0 + 90, 24)
+
+
+def icon_rotate(cx, cy, u):
+    """Square with a clockwise arrow (docs/vfx/bag-open/target_open-peak.png, row «Кнопка «повернуть»»): a hollow
+    rounded square; from the top middle its outline steps out a little and runs on as an arrow round the top right
+    corner, down the right side, the arrowhead pointing down just short of where the square's own line ends."""
+    m = mask()
+    d = ImageDraw.Draw(m)
+    w, s, c, out = 0.15 * u, 0.4 * u, 0.13 * u, 0.05 * u
+    x0, y0 = cx - 0.08 * u, cy + 0.025 * u  # the square's middle: the arrowhead sticks out on the right
+    body = [(x0, y0 - s), *corner(x0 - s + c, y0 - s + c, 180, c)[::-1], *corner(x0 - s + c, y0 + s - c, 90, c)[::-1],
+            *corner(x0 + s - c, y0 + s - c, 0, c)[::-1]]
+    stroke(d, body, w)
+    t = s + out
+    tail = [(x0 - 0.05 * u, y0 - t), *corner(x0 + t - c, y0 - t + c, 270, c), (x0 + t, y0 - 0.11 * u)]
+    stroke(d, tail, w)
+    tri(d, (x0 + t, y0 + 0.13 * u), (x0 + t, y0 - 0.13 * u), 0.21 * u)
+    return rounded(m, 0.04 * u)
+
+
+ICONS = {"undo": icon_undo, "reset": icon_reset, "next": icon_next, "hint": icon_hint, "rotate": icon_rotate}
 
 
 def draw(bid, fill_hex, colors):
@@ -225,7 +249,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     data = numbers()
     colors = data["COLORS"]
-    for bid in data["BUTTONS"]:
+    for bid in sys.argv[2:] or data["BUTTONS"]:
         pic = draw(bid, colors["button" + bid.capitalize()], colors)
         pic.save(out / f"{bid}.png", optimize=True)
         print(f"[button_temp] {out / bid}.png")

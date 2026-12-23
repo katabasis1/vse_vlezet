@@ -7,6 +7,7 @@ import type { Rect } from "../systems/layout";
 import { type OpenGrid, screenCell } from "../systems/open-grid";
 import { dimK, gridRect, type Motion, motion, moved, openK } from "../systems/open-view";
 import type { OpenBag } from "../systems/opened";
+import { type TurnShown, turnNow } from "../systems/turn-button";
 import { edgeShade, fadeOut, type Shade, WELL, type Well, wellOf, wellShadow } from "../systems/well";
 import { DEPTH } from "./draw";
 
@@ -29,11 +30,18 @@ export class OpenView {
   /** The open grid on screen, px. */
   private readonly to: Rect;
   private now: Motion;
+  /** Board cell, px: the turn button is sized in board cells. */
+  private readonly cellPx: number;
   /** The layer's bottom (its dim) this frame: its items lie at depth + LAYER.items + rank. */
   depth: number = DEPTH.open;
+  /** "Cannot turn" (U10, U11): the grid with all on it, the turn button too, shakes this far sideways, px; the dim stays. */
+  shakeX = 0;
+  /** How far through that shake, 0…1 (the scene tweens it). */
+  shakeP = 0;
 
   constructor(scene: Phaser.Scene, board: BoardLayout, dim: Dim, g: OpenGrid, walls: readonly Cell[], look: WellLook) {
     this.key = gridKey(g);
+    this.cellPx = board.cellPx;
     this.dim = scene.add.graphics();
     drawDim(this.dim, dim, DRAW.cornerCells * board.cellPx);
     this.to = gridRect(g);
@@ -49,7 +57,8 @@ export class OpenView {
   /** `bag` as Opened says this frame; `from`: the bag's picture, px; `depth`: the layer's bottom (dim). */
   render(bag: OpenBag, from: Rect, depth: number): void {
     this.depth = depth;
-    this.now = motion(from, this.to, openK(bag));
+    const m = motion(from, this.to, openK(bag));
+    this.now = { ...m, x: m.x + this.shakeX };
     this.dim.setAlpha(dimK(bag.t)).setDepth(depth);
     this.grid.setPosition(this.now.x, this.now.y).setScale(this.now.scale).setDepth(depth + LAYER.grid);
   }
@@ -57,6 +66,11 @@ export class OpenView {
   /** A point of the open grid (as it is when open, px) where it is drawn now, with the grid's scale now. */
   place(p: Point): Placed {
     return { ...moved(this.now, this.to, p), scale: this.now.scale };
+  }
+
+  /** The turn button of `bag` this frame, moved and scaled with the grid (systems/turn-button). */
+  turn(bag: OpenBag): TurnShown {
+    return turnNow(bag, this.now, this.to, this.cellPx);
   }
 
   destroy(): void {
@@ -71,8 +85,8 @@ export interface Dim {
   readonly edge: number;
 }
 
-/** Depths inside a layer, over its dim: the grid, the ghost on it, then its items by rank (src/view/draw.ts DEPTH.layer). */
-export const LAYER = { grid: 1, ghost: 2, items: 10 } as const;
+/** Depths inside a layer, over its dim: the grid, the ghost on it, the turn button, then its items by rank (src/view/draw.ts DEPTH.layer). */
+export const LAYER = { grid: 1, ghost: 2, button: 3, items: 10 } as const;
 
 /** The same grid: size and turn on screen, cell and corner px. */
 export function gridKey(g: OpenGrid): string {

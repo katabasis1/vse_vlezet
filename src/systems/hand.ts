@@ -198,6 +198,12 @@ export class Hand {
     if (idx >= 0) this.step(idx, { kind: "turn" });
   }
 
+  /** The "turn" button under the open grid (U11): the top open bag turns as a right click on it would turn it. */
+  turnOpen(): void {
+    const top = this.opened.top;
+    if (top !== undefined) this.step(top, { kind: "turn" });
+  }
+
   /** The view finished a turn or a flight home of this item. */
   tweenEnd(idx: number): void {
     this.step(idx, { kind: "tweenEnd" });

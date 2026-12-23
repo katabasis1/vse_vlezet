@@ -47,7 +47,13 @@ describe("asset manifest (src/config/assets.ts)", () => {
     expect(FLOOR_ART.key).not.toBe(frameKey("box"));
   });
 
-  test("every button (undo, reset, next, hint) has its picture on disk (written by tools/art/button.py), and nothing else does", () => {
+  test("the open bag's turn button is a round button with its own picture (nest-ui.md U11)", () => {
+    expect(BUTTONS).toContain("rotate");
+    expect(buttonArtUrl("rotate")).toBe("assets/buttons/rotate.webp");
+    expect(LEVEL_PICTURES.map((p) => p.key)).toContain(buttonKey("rotate"));
+  });
+
+  test("every button (undo, reset, next, hint, rotate) has its picture on disk (written by tools/art/button.py), and nothing else does", () => {
     const onDisk = readdirSync("public/assets/buttons").filter((f) => f.endsWith(".webp")).map((f) => f.slice(0, -5)).sort();
     expect([...BUTTONS].sort()).toEqual(onDisk);
     for (const id of BUTTONS) expect(`public/${buttonArtUrl(id)}`).toBe(`public/assets/buttons/${id}.webp`);

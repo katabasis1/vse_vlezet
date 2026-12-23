@@ -5,12 +5,13 @@ import type { EventBus } from "../ecs/events";
 /** Where a bag is on its way (docs/features/nest-ui.md §4). A closed bag is not in the stack. */
 export type Phase = "closed" | "opening" | "open" | "closing";
 
-/** A bag to draw open: how far open, `t` 0 = its picture, 1 = its inner grid over the board (U7). The view eases t. */
-export interface OpenBag {
-  readonly idx: number;
-  readonly t: number;
-  readonly phase: Exclude<Phase, "closed">;
-}
+/**
+ * A bag to draw open: how far open, `t` 0 = its picture, 1 = its inner grid over the board (U7). The view eases t. A
+ * closing bag keeps `from`, how far open it was when its closing began: its turn button leaves from there (U11).
+ */
+export type OpenBag =
+  | { readonly idx: number; readonly t: number; readonly phase: "opening" | "open" }
+  | { readonly idx: number; readonly t: number; readonly phase: "closing"; readonly from: number };
 
 export interface OpenTuning {
   readonly openMs: number;
@@ -25,13 +26,18 @@ interface Way {
   readonly t: number;
 }
 
+/** A bag closing: where its closing began. */
+interface Leaving extends Way {
+  readonly from: number;
+}
+
 /**
  * The open bags of a level (nest-ui.md §4, U7, U12–U14). `chain`: bags opening or open, each lying in the one before it;
  * the last is where a drop aims. `leaving`: bags closing. No Phaser: the scene feeds it unpaused time and draws `bags()`.
  */
 export class Opened {
   private chain: Way[] = [];
-  private leaving: Way[] = [];
+  private leaving: Leaving[] = [];
 
   constructor(
     private readonly puzzle: Puzzle,
@@ -101,7 +107,7 @@ export class Opened {
   /** A frame that is not paused (U15: a pause stops the bags where they are). */
   tick(dtMs: number): void {
     this.chain = this.chain.map((w) => ({ idx: w.idx, t: Math.min(1, w.t + dtMs / this.tuning.openMs) }));
-    this.leaving = this.leaving.map((w) => ({ idx: w.idx, t: w.t - dtMs / this.tuning.closeMs })).filter((w) => w.t > 0);
+    this.leaving = this.leaving.map((w) => ({ ...w, t: w.t - dtMs / this.tuning.closeMs })).filter((w) => w.t > 0);
   }
 
   /**
@@ -114,7 +120,7 @@ export class Opened {
   }
 
   private closeFrom(k: number): void {
-    this.leaving.push(...this.chain.splice(Math.max(0, k)));
+    this.leaving.push(...this.chain.splice(Math.max(0, k)).map((w) => ({ ...w, from: w.t })));
   }
 
   private hostOf(idx: number): number | undefined {

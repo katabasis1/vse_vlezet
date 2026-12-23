@@ -75,6 +75,15 @@ describe("open bags: one bag (nest-ui.md §4)", () => {
     expect(drawn(o)).toEqual([[BAG, "opening", 0.5]]);
   });
 
+  test("a closing bag keeps how far open it was when its closing began: its turn button leaves from there (U11)", () => {
+    const o = setup();
+    o.open(BAG);
+    o.tick(120);
+    o.closeTop();
+    o.tick(25);
+    expect(o.bags()).toEqual([{ idx: BAG, t: 0.35, phase: "closing", from: 0.6 }]);
+  });
+
   test("opening an open bag again changes nothing", () => {
     const o = setup();
     o.open(BAG);

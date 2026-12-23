@@ -21,7 +21,7 @@ import { Hand } from "../systems/hand";
 import { miniRow, minisOf } from "../systems/minis";
 import { type OpenGrid, openGridOf } from "../systems/open-grid";
 import { dimEdge, restRect } from "../systems/open-view";
-import { Opened } from "../systems/opened";
+import { type OpenBag, Opened } from "../systems/opened";
 import { wellLook } from "../systems/well";
 import { aged, ringAt, squash, type Tapped } from "../systems/tap";
 import type { PauseReason, PlayState } from "../systems/play";
@@ -34,6 +34,7 @@ import { Progress } from "../systems/progress";
 import type { ScreenSpec } from "../systems/screen";
 import { type Tutor, tutorFor } from "../systems/tutor";
 import { drawBoard, drawFloor } from "../view/BoardView";
+import { TURN, turnHost } from "../systems/turn-button";
 import { roundButton } from "../view/Buttons";
 import { CoachView } from "../view/CoachView";
 import { DEPTH } from "../view/draw";
@@ -79,6 +80,8 @@ export class LevelScene extends Phaser.Scene {
   private opened!: Opened;
   /** An open bag's view by the bag's idx, kept in step with `opened` every frame (nest-ui.md U7). */
   private layers = new Map<number, OpenView>();
+  /** The "turn" button of the top open bag (U11): one per build, shown under its grid while that bag is open. */
+  private turnDisc!: Phaser.GameObjects.Container;
   /** Items in draw order, the last picked last (DEPTH: their rank in a range). */
   private ranks: number[] = [];
   /** The last tap on a bag while it plays: the bag squashes, the ring spreads (docs/vfx/bag-open «Тап», systems/tap). */
@@ -196,6 +199,7 @@ export class LevelScene extends Phaser.Scene {
     const puzzle = this.session.puzzle;
     this.ghost = new GhostView(this, this.layout.board);
     this.layers = new Map();
+    this.turnDisc = this.turnButton();
     this.tapRing = new TapRing(this);
     this.world = new World();
     this.views = puzzle.items.map((it) => this.spawnItem(it.idx));
@@ -206,6 +210,13 @@ export class LevelScene extends Phaser.Scene {
       roundButton(this, hud.undo, COLORS.buttonUndo, "undo", () => this.hand.undo()),
       roundButton(this, hud.reset, COLORS.buttonReset, "reset", () => this.hand.reset()),
     ];
+  }
+
+  /** Full size, hidden: renderTurn moves and scales it each frame. A finger hits it within INPUT.minCellCssPx. */
+  private turnButton(): Phaser.GameObjects.Container {
+    const r = (TURN.size * this.layout.board.cellPx) / 2;
+    const disc = { x: 0, y: 0, r };
+    return roundButton(this, disc, COLORS.buttonRotate, "rotate", () => this.hand.turnOpen(), Math.max(r, TURN.minHit / 2)).setVisible(false);
   }
 
   private spawnItem(idx: number): ItemView {
@@ -392,7 +403,7 @@ export class LevelScene extends Phaser.Scene {
     this.ghost.hide();
     const v = this.viewOf(idx);
     this.stop(v);
-    if (why === "miss" || why === "full") return this.shakeThen(v, () => this.flyHome(idx));
+    if (why === "miss" || why === "full") return this.shakeThen(v.anim, () => this.flyHome(idx));
     this.flyHome(idx);
   }
 
@@ -408,14 +419,16 @@ export class LevelScene extends Phaser.Scene {
     v.root.setVisible(false);
   }
 
-  private shakeThen(v: ItemView, then: () => void): void {
+  /** "No" (JUICE.badShake*): an item, or an open bag's grid (OpenView), shakes sideways; then `then`. */
+  private shakeThen(o: Shaking, then: () => void): void {
     const amp = JUICE.badShakeCells * this.layout.board.cellPx;
+    o.shakeP = 0;
     this.tweens.add({
-      targets: v.anim,
+      targets: o,
       shakeP: 1,
       duration: JUICE.badShakeMs,
       onUpdate: () => {
-        v.anim.shakeX = shake(v.anim.shakeP, JUICE.badShakeSwings) * amp;
+        o.shakeX = shake(o.shakeP, JUICE.badShakeSwings) * amp;
       },
       onComplete: then,
     });
@@ -445,12 +458,23 @@ export class LevelScene extends Phaser.Scene {
   /** On the board or in the tray: glide to the new frame (kicks move it), with a small pop. */
   private turnLying(idx: number, ok: boolean): void {
     const v = this.viewOf(idx);
-    if (!ok) return this.deny(v, () => this.hand.tweenEnd(idx));
+    if (!ok) return this.refuseTurn(idx, v);
     this.stop(v);
     Object.assign(v.anim, { scaleX: 1, scaleY: 1 });
     const t = this.target(idx, v.anim.angle);
     this.tweens.add({ targets: v.anim, x: t.x, y: t.y, angle: t.angle, duration: JUICE.rotateMs, ease: "Quad.easeOut", onComplete: () => this.hand.tweenEnd(idx) });
     this.tweens.add({ targets: v.anim, scaleX: JUICE.rotatePopScale, scaleY: JUICE.rotatePopScale, duration: JUICE.rotateMs / 2, yoyo: true });
+  }
+
+  /**
+   * "Cannot turn" a lying item: it wiggles. An open bag (its turn button, U11): its grid shakes with all on it and the
+   * button, as a refused drop (U10); its picture under the dim stays.
+   */
+  private refuseTurn(idx: number, v: ItemView): void {
+    const done = () => this.hand.tweenEnd(idx);
+    const layer = this.layers.get(idx);
+    if (!layer) return this.deny(v, done);
+    this.shakeThen(layer, done);
   }
 
   /** "Cannot turn": a wiggle there and back. */
@@ -549,6 +573,15 @@ export class LevelScene extends Phaser.Scene {
       this.itemsIn(host).forEach((v) => this.rest(v));
     }
     bags.forEach((bag, k) => this.layerOf(bag.idx)?.render(bag, this.pictureOf(bag.idx), layerDepth(k)));
+    this.renderTurn(turnHost(bags));
+  }
+
+  /** The turn button under the grid of the top bag drawn, moved and scaled with it (systems/turn-button); else hidden. */
+  private renderTurn(bag: OpenBag | undefined): void {
+    const layer = bag && this.layers.get(bag.idx);
+    const at = bag && layer?.turn(bag);
+    this.turnDisc.setVisible(!!at && at.scale > 0);
+    if (at && layer) this.turnDisc.setPosition(at.x, at.y).setScale(at.scale).setDepth(layer.depth + LAYER.button);
   }
 
   /** The view of an open bag; a new one when it has just opened or its grid changed (a turn of the bag). */
@@ -676,6 +709,12 @@ export class LevelScene extends Phaser.Scene {
     if (!v) throw new Error(`no view for item ${idx}`);
     return v;
   }
+}
+
+/** What shakes for "no": how far through the shake, 0…1, and the sideways offset it gives, px. */
+interface Shaking {
+  shakeP: number;
+  shakeX: number;
 }
 
 function levelAt(index: number): LevelData {

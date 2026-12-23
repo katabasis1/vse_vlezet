@@ -60,6 +60,7 @@
 | `reset` | Сброс и «Ещё раз» | temp | [reset](prompts/buttons/reset.md) | +0,2% / 0,004 / 3,43:1 | 3 | то же |
 | `next` | Дальше | temp | [next](prompts/buttons/next.md) | +0,2% / 0,004 / 3,02:1 | 3 | то же |
 | `hint` | Подсказка | temp | [hint](prompts/buttons/hint.md) | +0,2% / 0,004 / 3,65:1 | 3 | в игре с S3.4, пока кнопки нет (D-027) |
+| `rotate` | Повернуть раскрытую сумку | temp | [rotate](prompts/buttons/rotate.md) | +0,2% / 0,004 / 3,32:1 | 1 | S2.2h2c2, U11. Коралловый `PALETTE.coral`, знак «квадрат со стрелкой по часовой» по картинке-цели `docs/vfx/bag-open/target_open-peak.png`. Стоит под сеткой раскрытой сумки, не в полосе кнопок |
 
 ## Обучающая рука
 
