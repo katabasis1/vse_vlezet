@@ -30,6 +30,15 @@ describe("pointers: which finger drives the hand", () => {
     ]);
   });
 
+  test("a press on a button is the button's: the hand sees neither it nor its release (a tap on Undo keeps a bag open, U12)", () => {
+    const { p, calls } = setup();
+    p.down({ id: 1, x: 10, y: 20, t: 0, touch: true, right: false, ui: true });
+    p.move({ id: 1, x: 11, y: 21, t: 5 });
+    p.up({ id: 1, x: 12, y: 22, t: 9 });
+    p.down({ id: 2, x: 1, y: 2, t: 20, touch: true, right: false });
+    expect(calls).toEqual([["down", 1, 2, 20, INPUT.touchLiftCells]]);
+  });
+
   test("a second finger turns the item in hand; its moves and release do nothing", () => {
     const { p, calls } = setup();
     p.down({ id: 1, x: 0, y: 0, t: 0, touch: true, right: false });

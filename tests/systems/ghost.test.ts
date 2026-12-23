@@ -13,6 +13,14 @@ describe("ghost: which cells", () => {
   });
 });
 
+describe("ghost: on an open grid", () => {
+  test("clipped by the grid's edge, not the board's: x, y are cells of the grid", () => {
+    const puzzle = new Puzzle(level({ items: ["bar3"], container: { kind: "box", w: 3, h: 2 } }), catalog);
+    expect(ghostCells(puzzle, 0, 0, 1, 0, { w: 2, h: 2 })).toEqual([[0, 1], [1, 1]]);
+    expect(ghostCells(puzzle, 0, 0, 2, 0, { w: 4, h: 3 })).toEqual([[0, 2], [1, 2], [2, 2]]);
+  });
+});
+
 describe("ghost: outline of the cells", () => {
   test("one cell: four unit edges, clockwise from the top", () => {
     expect(outline([[2, 3]])).toEqual([

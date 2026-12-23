@@ -318,12 +318,31 @@ export const NESTUI = {
   /** Closing: the grid goes back into the bag, ms. STARTING, shorter than openMs: leaving is not news. Same test → 120 / 220. */
   closeMs: 160,
   /**
+   * The grid grows with back.out of this overshoot `s` (docs/vfx/bag-open: "Движение"): the curve tops out at
+   * 1 + 4s³ / 27(s + 1)² = 1.05, so the grid opens 5 % past its place and settles. STARTING with the targets. Test:
+   * nest-ui.md §6 on a phone. Fail ("jumps") → peak 1.02 (s 0.86); fail ("flat") → 1.08 (s 1.44).
+   */
+  openBack: 1.1653,
+  /**
+   * Dim over the board and its frame while a bag is open (U7): COLORS.outline at this alpha. Measured on the targets
+   * (docs/vfx/bag-open, the lining #EBC696 → #7A5134). STARTING. Test: nest-ui.md §6 "readability", the open grid and the
+   * tray read in grey on 360×640. Fail ("cannot see what is under") → 0.6.
+   */
+  dimAlpha: 0.72,
+  /**
    * The open grid fits in this share of the board's width and height (U7). STARTING. Test: on 360×640 the open grid
    * covers neither the buttons nor the tray (nest-ui.md §7). Fail → 0.6.
    */
   viewShare: 0.7,
   /** An open cell is at most this many board cells (U7): a 1×1 boot does not fill the screen. STARTING. "Too big" → 1.25. */
   maxCellScale: 1.5,
+  /**
+   * Carrying out (U8): the point an item is held by stays over the dim past the open grid's edge this long, ms, and the
+   * top bag closes, the item still in hand. STARTING. Test: nest-ui.md §6 "carrying out", 3 of 5 take an item out
+   * straight onto the board unprompted. Fail (bags close by accident while moving inside or on the way from the tray)
+   * → 450; fail ("waits too long") → 200.
+   */
+  leaveMs: 300,
 } as const;
 
 /** Level data limits. Checked once when a chapter file is parsed (src/core/level.ts). */

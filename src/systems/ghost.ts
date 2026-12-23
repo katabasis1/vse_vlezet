@@ -1,12 +1,16 @@
 import type { Puzzle } from "../core/puzzle";
 import type { Cell, Rot } from "../core/shape";
+import type { Size } from "./layout";
 
 /** A line segment x0, y0 → x1, y1; units as each function says. */
 export type Seg = readonly [x0: number, y0: number, x1: number, y1: number];
 
-/** Board cells the item would take at (x, y) with `rot`, only those inside the board (docs/vfx/ghost). */
-export function ghostCells(puzzle: Puzzle, idx: number, x: number, y: number, rot: Rot): Cell[] {
-  const { w, h } = puzzle.board;
+/**
+ * Cells the item would take at (x, y) with `rot`, only those inside `within` (docs/vfx/ghost): the board, or an open
+ * bag's grid on screen when x, y are its cells (nest-ui.md U8).
+ */
+export function ghostCells(puzzle: Puzzle, idx: number, x: number, y: number, rot: Rot, within: Size = puzzle.board): Cell[] {
+  const { w, h } = within;
   return puzzle
     .cellsAt(idx, rot)
     .map(([cx, cy]) => [cx + x, cy + y] as Cell)

@@ -350,14 +350,39 @@ describe("hand in the open view: a drop into the open bag (U8)", () => {
     expect(log.at(-1)).toEqual(["item:hover", { idx: BAR, x: 0, y: 1, rot: 2, fate: "fit", open: BAG }]);
   });
 
-  test("a closed bag on the grid is a target too: the dot goes into the boot (U3)", () => {
+  test("a closed bag on the grid is a target too: the dot goes into the boot, the ghost frames it in grid cells (U3)", () => {
     const { session, hand, log, opened } = setup();
     session.toTray(DOT);
     opened.open(BAG);
     drag(hand, DOT2_IN_TRAY, onGrid(0, 1));
-    const boot = hand.home(BOOT);
-    expect(log[1]).toEqual(["item:hover", { idx: DOT2, ...boot, fate: "nest", host: BOOT }]);
+    expect(log[1]).toEqual(["item:hover", { idx: DOT2, x: 0, y: 0, rot: 0, fate: "nest", host: BOOT, open: BAG }]);
     expect(log.at(-1)).toEqual(["item:nest", { idx: DOT2, host: BOOT, x: 0, y: 0, rot: 0 }]);
+  });
+
+  test("a closed bag on a turned grid: the ghost frames it as drawn, turned with the bag", () => {
+    const { session, hand, log, opened } = setup();
+    session.toTray(DOT);
+    session.rotate(BAG);
+    opened.open(BAG);
+    drag(hand, DOT2_IN_TRAY, onGrid(0, 0));
+    expect(log[1]).toEqual(["item:hover", { idx: DOT2, x: 0, y: 0, rot: 1, fate: "nest", host: BOOT, open: BAG }]);
+  });
+
+  test("a full closed bag on the grid: dashed around it, still in grid cells", () => {
+    const { session, hand, log, opened } = setup();
+    session.put(DOT, { where: "inside", host: BOOT, x: 0, y: 0, rot: 0 });
+    opened.open(BAG);
+    drag(hand, DOT2_IN_TRAY, onGrid(0, 1));
+    expect(log[1]).toEqual(["item:hover", { idx: DOT2, x: 0, y: 0, rot: 0, fate: "full", host: BOOT, open: BAG }]);
+  });
+
+  test("a closed bag in the tray while a bag is open: the ghost frames it where it rests, in board cells", () => {
+    const { session, hand, log, opened } = setup();
+    session.toTray(BOOT);
+    opened.open(BAG);
+    const boot = hand.home(BOOT);
+    drag(hand, DOT2_IN_TRAY, { x: 300, y: 600 });
+    expect(log[1]).toEqual(["item:hover", { idx: DOT2, ...boot, fate: "nest", host: BOOT }]);
   });
 
   test("no room on the grid: a miss, the ghost at the nearest grid cells, the item flies home", () => {

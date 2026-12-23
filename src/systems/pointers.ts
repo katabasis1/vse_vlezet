@@ -21,6 +21,8 @@ export interface PointerAt {
 export interface PointerDown extends PointerAt {
   readonly touch: boolean;
   readonly right: boolean;
+  /** On a button: the button takes the press (a tap on Undo is no tap on the dim, nest-ui.md U12). */
+  readonly ui?: boolean;
 }
 
 /**
@@ -33,6 +35,7 @@ export class Pointers {
   constructor(private readonly hand: PointerSink) {}
 
   down(p: PointerDown): void {
+    if (p.ui) return;
     if (p.right) return this.hand.turnAt(p.x, p.y);
     if (this.primary !== undefined) return this.hand.turn();
     this.primary = p.id;
