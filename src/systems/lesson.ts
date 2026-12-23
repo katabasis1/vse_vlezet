@@ -21,10 +21,10 @@ export type Lesson =
 /** The player's actions a lesson listens to: `item:drop` and `item:rotate`. */
 export type Deed = { readonly type: "drop"; readonly idx: number } | { readonly type: "rotate"; readonly idx: number; readonly ok: boolean };
 
-/** The lesson of a level from its `meta.teaches` and its solution; undefined when there is nothing to show. */
+/** The lesson of a level from its `meta.teaches` and its board placements; undefined when there is nothing to show. */
 export function lessonFor(puzzle: Puzzle): Lesson | undefined {
   const level = puzzle.level;
-  const solution = level.solution ?? [];
+  const solution = (level.solution ?? []).filter((p) => p.in === undefined);
   const trayRot = (i: number) => puzzle.initial[i]?.rot;
   switch (level.meta?.teaches) {
     case "drag":

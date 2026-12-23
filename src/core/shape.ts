@@ -37,7 +37,12 @@ export function rotate(cells: readonly Cell[], rot: Rot): Cell[] {
 }
 
 export function nextRot(rot: Rot): Rot {
-  return ((rot + 1) % 4) as Rot;
+  return turnBy(rot, 1);
+}
+
+/** `rot` turned by `by` quarter turns clockwise (negative: counter-clockwise). */
+export function turnBy(rot: Rot, by: number): Rot {
+  return ((((rot + by) % 4) + 4) % 4) as Rot;
 }
 
 /** Size of a normalized, non-empty shape. */

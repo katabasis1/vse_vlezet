@@ -30,6 +30,13 @@ describe("the lesson of a level (docs/features/tutorial-hand.md §2.1)", () => {
     expect(lessonIn({ trayRot: [1, 0, 0], solution, meta: { teaches: "drag" } })).toEqual({ kind: "drag", idx: 1, to: { x: 0, y: 1, rot: 0 }, by: "drop" });
   });
 
+  test("lessons point only at the board: a solution placement inside a host is never shown", () => {
+    const inBag = (rot: 0 | 1) => [{ i: 1, x: 0, y: 0, rot, in: 0 }, { i: 0, x: 0, y: 0, rot: 0 as const }];
+    const lvl = { container: { kind: "box" as const, w: 2, h: 2 }, items: ["bag", "bar2"] };
+    expect(lessonIn({ ...lvl, solution: inBag(0), meta: { teaches: "drag" } })).toEqual({ kind: "drag", idx: 0, to: { x: 0, y: 0, rot: 0 }, by: "drop" });
+    expect(lessonIn({ ...lvl, solution: inBag(1), meta: { teaches: "rotate" } })).toBeUndefined();
+  });
+
   test("tap shows the first item lying turned differently from the solution, even when the solution lists it later", () => {
     const solution = [
       { i: 2, x: 2, y: 1, rot: 0 as const },

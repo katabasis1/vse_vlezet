@@ -1,3 +1,4 @@
+import type { Loc } from "../core/puzzle";
 import type { Rot } from "../core/shape";
 
 /** What a drop here would do: fit = stands on these cells, miss = shakes "no" and flies home, tray = back to the tray. */
@@ -7,7 +8,7 @@ export type Fate = "fit" | "miss" | "tray";
 export type ReturnWhy = Exclude<Fate, "fit"> | "cancel";
 
 /** Where a picked item came from. */
-export type From = "tray" | "board";
+export type From = Loc["where"];
 
 /**
  * Every game event and its data (GDD §7). `idx` is the item instance index (GLOSSARY), never the catalog id.

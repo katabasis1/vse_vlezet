@@ -32,16 +32,6 @@ jobs:
           git clone --depth 1 https://github.com/unclebob/crapper ../crapper
           git clone --depth 1 https://github.com/unclebob/dryer ../dryer
           git clone --depth 1 https://github.com/unclebob/mutator ../mutator
-      # tree-sitter-language-pack 2.0 (2026-12-04) removed download() and get_parser(), which all three
-      # tools import; their pyproject only asks for >=0.7, so a fresh install broke them (D-032).
-      # Each wrapper skips its own install when .venv exists, so the venvs are made here with the pin.
-      - name: Install unclebob tools (tree-sitter-language-pack < 2)
-        if: ${{ !cancelled() }}
-        run: |
-          for tool in crapper dryer mutator; do
-            python3 -m venv "../$tool/.venv"
-            bun tools/ci-step.ts "install $tool" -- "../$tool/.venv/bin/pip" install -q "tree-sitter-language-pack>=0.7,<2" -e "../$tool"
-          done
       - name: crapper (CRAP < 10)
         if: ${{ !cancelled() }}
         run: bun tools/ci-step.ts crapper -- ../crapper/crapper --threshold 10 src

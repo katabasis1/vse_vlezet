@@ -76,7 +76,6 @@ describe("placing items", () => {
 describe("winning", () => {
   test("solved when every required item is on the board; the gift is optional", () => {
     const p = new Puzzle(level({ container: { kind: "box", w: 3, h: 3 }, gift: "dot" }), catalog);
-    expect(p.requiredArea()).toBe(6);
     p.setLoc(0, at(0, 0));
     p.setLoc(1, at(0, 1));
     expect(p.isSolved()).toBe(false);

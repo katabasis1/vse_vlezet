@@ -1,6 +1,6 @@
 import { LEVEL } from "../config/tuning";
 import type { Catalog } from "./catalog";
-import { Puzzle } from "./puzzle";
+import { locKey, Puzzle, type Spot } from "./puzzle";
 import { NO_TURN, type Cell, type Rot } from "./shape";
 
 /** Level file format, schema 1. See docs/GDD.md §5. Parsed once by parseChapter(); inside the game it is trusted. */
@@ -10,6 +10,13 @@ export interface LevelPlacement {
   x: number;
   y: number;
   rot: Rot;
+  /** Instance index of the host it lies in, on the host's inner grid (docs/features/nesting.md N13); absent: board. */
+  in?: number;
+}
+
+/** Where a solution placement puts its item. */
+export function spotOf(p: LevelPlacement): Spot {
+  return p.in === undefined ? { where: "board", x: p.x, y: p.y, rot: p.rot } : { where: "inside", host: p.in, x: p.x, y: p.y, rot: p.rot };
 }
 
 export interface ObstacleData {
@@ -303,9 +310,16 @@ function readPlacement(raw: unknown, at: string, count: number, ctx: Ctx): Level
     return undefined;
   }
   const before = ctx.out.length;
-  const p: LevelPlacement = { i: readInt(raw.i, `${at}.i`, ctx), x: readInt(raw.x, `${at}.x`, ctx), y: readInt(raw.y, `${at}.y`, ctx), rot: readRot(raw.rot, `${at}.rot`, ctx) };
-  if (isInt(raw.i) && (p.i < 0 || p.i >= count)) report(ctx, `${at}.i`, `no item ${p.i}`);
+  const p: LevelPlacement = { i: readIndex(raw.i, `${at}.i`, count, ctx), x: readInt(raw.x, `${at}.x`, ctx), y: readInt(raw.y, `${at}.y`, ctx), rot: readRot(raw.rot, `${at}.rot`, ctx) };
+  if (raw.in !== undefined) p.in = readIndex(raw.in, `${at}.in`, count, ctx);
   return ctx.out.length === before ? p : undefined;
+}
+
+/** An item number: an integer 0..count-1. */
+function readIndex(v: unknown, at: string, count: number, ctx: Ctx): number {
+  const i = readInt(v, at, ctx);
+  if (i < 0 || i >= count) report(ctx, at, `no item ${i}`);
+  return i;
 }
 
 /* ---------- meta ---------- */
@@ -329,10 +343,32 @@ function readOptString(v: unknown, at: string, ctx: Ctx): string | undefined {
 
 function checkOnBoard(level: LevelData, at: string, ctx: Ctx): void {
   const puzzle = new Puzzle(level, ctx.catalog);
-  const slack = puzzle.board.usableCount() - puzzle.requiredArea();
+  const solution = level.solution ?? [];
+  const slack = puzzle.board.usableCount() - boardArea(puzzle, solution);
   if (slack < 0 || slack > LEVEL.maxSlackCells) report(ctx, at, `${slack} free cells left without the gift, allowed 0..${LEVEL.maxSlackCells}`);
-  (level.solution ?? []).forEach((p, k) => {
-    if (puzzle.canPlace(p.i, p.x, p.y, p.rot)) puzzle.setLoc(p.i, { where: "board", x: p.x, y: p.y, rot: p.rot });
-    else report(ctx, `${at}.solution[${k}]`, `"${puzzle.get(p.i).def.id}" cannot stand at ${p.x},${p.y} rot ${p.rot}`);
+  hostsFirst(solution, `${at}.solution`, ctx).forEach(({ p, k }) => {
+    const to = spotOf(p);
+    if (puzzle.canPut(p.i, to)) puzzle.setLoc(p.i, to);
+    else report(ctx, `${at}.solution[${k}]`, `"${puzzle.get(p.i).def.id}" cannot stand at ${locKey(to)}`);
   });
+}
+
+/** Board cells the required items take in the solution: what lies inside a host takes none (nesting.md N13). */
+function boardArea(puzzle: Puzzle, solution: readonly LevelPlacement[]): number {
+  const inside = new Set(solution.flatMap((p) => (p.in === undefined ? [] : [p.i])));
+  return puzzle.items.reduce((sum, it) => sum + (it.isGift || inside.has(it.idx) ? 0 : it.def.area), 0);
+}
+
+/** Placements with every host before what lies in it; placements in a loop of hosts are reported and left out. */
+function hostsFirst(solution: readonly LevelPlacement[], at: string, ctx: Ctx): { p: LevelPlacement; k: number }[] {
+  const order: { p: LevelPlacement; k: number }[] = [];
+  let left = solution.map((p, k) => ({ p, k }));
+  for (;;) {
+    const ready = left.filter(({ p }) => p.in === undefined || order.some((o) => o.p.i === p.in));
+    if (ready.length === 0) break;
+    order.push(...ready);
+    left = left.filter((e) => !ready.includes(e));
+  }
+  for (const { k } of left) report(ctx, `${at}[${k}]`, "lies in a loop of hosts");
+  return order;
 }

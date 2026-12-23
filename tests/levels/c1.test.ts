@@ -41,7 +41,7 @@ describe("chapter 1 «Бабушкина посылка» (GDD §6)", () => {
       const s = sessionAt(n);
       for (const p of levelAt(n).solution ?? []) {
         while (s.puzzle.get(p.i).loc.rot !== p.rot) s.rotate(p.i);
-        expect(s.place(p.i, p.x, p.y, p.rot)).toBe("changed");
+        expect(s.put(p.i, { where: "board", x: p.x, y: p.y, rot: p.rot })).toBe("changed");
       }
       expect([n, s.puzzle.isSolved(), s.puzzle.isGiftPlaced()]).toEqual([n, true, n >= 3]);
     });

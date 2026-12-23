@@ -200,7 +200,7 @@ export class Hand {
     this.held = undefined;
     const l = this.landing(idx, f);
     if (l.fate === "fit") {
-      this.session.place(idx, l.at.x, l.at.y, f.rot);
+      this.session.put(idx, { where: "board", x: l.at.x, y: l.at.y, rot: f.rot });
       this.bus.emit("item:drop", { idx, x: l.at.x, y: l.at.y, rot: f.rot });
       this.checkWin();
       return;

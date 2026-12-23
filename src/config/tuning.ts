@@ -286,6 +286,16 @@ export const ART = {
   maxButtonDrift: 0.12,
 } as const;
 
+/** Nesting: items inside items (docs/features/nesting.md). Checked by Puzzle.canPut (src/core/puzzle.ts). */
+export const NEST = {
+  /**
+   * Containers around an item, the level's container not counted (N6): a case in a bag on the board, a ring in the case.
+   * STARTING (PLAN §2.3). Test: Gate S2, nesting.md §6 "stress". Fail (players lose items, cannot find the case) → 1;
+   * testers ask for deeper → 3.
+   */
+  maxDepth: 2,
+} as const;
+
 /** Level data limits. Checked once when a chapter file is parsed (src/core/level.ts). */
 export const LEVEL = {
   /**

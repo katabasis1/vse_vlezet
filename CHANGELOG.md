@@ -4,10 +4,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versions: [SemVer](http
 
 ## [Unreleased]
 
-### Fixed
-
-- Quality check on GitHub: crapper, dryer and mutator failed on import since `tree-sitter-language-pack` 2.0 removed `download()`; they are now installed with `tree-sitter-language-pack<2` (D-032).
-
 ## [0.0.1] - 2026-12-22
 
 Первая играбельная сборка: пять уровней главы «Бабушкина посылка», обучение рукой, сборка для Яндекс Игр.

@@ -84,7 +84,7 @@ describe("hand: drag and drop", () => {
 
   test("a board item dropped over the tray goes back to the tray without a shake", () => {
     const { hand, log, puzzle, session } = setup();
-    session.place(0, 0, 0, 0);
+    session.put(0, { where: "board", x: 0, y: 0, rot: 0 });
     hand.down(px(0.5), px(0.5), 0, 0);
     hand.move(px(0.5), px(4), 10);
     hand.up(px(0.5), px(4), 20);
@@ -165,7 +165,7 @@ describe("hand: drag and drop", () => {
 
   test("while not dragging, an item is drawn at home: board cell or the middle of its tray slot", () => {
     const { hand, session } = setup();
-    session.place(1, 1, 1, 0);
+    session.put(1, { where: "board", x: 1, y: 1, rot: 0 });
     expect(hand.frameOf(0)).toEqual({ x: 0, y: 3.5, rot: 0 });
     expect(hand.frameOf(1)).toEqual({ x: 1, y: 1, rot: 0 });
     expect(hand.frameOf(2)).toEqual({ x: 6, y: 2.5, rot: 0 });
@@ -181,7 +181,7 @@ describe("hand: what is under the finger", () => {
 
   test("empty board cells, empty slots and the space around do nothing", () => {
     const { hand, log, session } = setup();
-    session.place(2, 2, 1, 0);
+    session.put(2, { where: "board", x: 2, y: 1, rot: 0 });
     for (const [x, y] of [[0.5, 0.5], [6.5, 3], [0.5, 3], [-1, -1], [5.9, 3.4]] as const) {
       hand.down(px(x), px(y), 0, 0);
       hand.up(px(x), px(y), 1);
@@ -212,7 +212,7 @@ describe("hand: what is under the finger", () => {
 
   test("a board item is found by any of its cells", () => {
     const { hand, log, session } = setup();
-    session.place(0, 0, 1, 0);
+    session.put(0, { where: "board", x: 0, y: 1, rot: 0 });
     hand.down(px(2.9), px(1.9), 0, 0);
     hand.up(px(2.9), px(1.9), 1);
     expect(log[0]?.[0]).toBe("item:rotate");
@@ -389,7 +389,7 @@ describe("hand: win, undo, reset", () => {
 
   test("undo waits while an item is in the hand or still moving", () => {
     const { hand, log, session } = setup();
-    session.place(1, 0, 1, 0);
+    session.put(1, { where: "board", x: 0, y: 1, rot: 0 });
     hand.down(BAR3_IN_TRAY.x, BAR3_IN_TRAY.y, 0, 0);
     hand.undo();
     hand.up(BAR3_IN_TRAY.x, BAR3_IN_TRAY.y, 1);
@@ -469,7 +469,7 @@ describe("hand: a shrunken tray (LevelLayout.trayScale)", () => {
   test("the size it rests at: the tray's scale in the tray, full size on the board", () => {
     const { hand, session } = half();
     expect(hand.restScale(0)).toBe(0.5);
-    session.place(0, 0, 0, 0);
+    session.put(0, { where: "board", x: 0, y: 0, rot: 0 });
     expect(hand.restScale(0)).toBe(1);
   });
 });

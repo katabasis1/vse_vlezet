@@ -1,5 +1,5 @@
-import { type Loc, type Puzzle, sameLoc } from "./puzzle";
-import { bounds, type Cell, nextRot, type Rot } from "./shape";
+import { type Loc, type Puzzle, type Spot, sameLoc } from "./puzzle";
+import { bounds, type Cell, nextRot } from "./shape";
 
 /** What a player action did. `refused`: illegal, nothing changed. `unchanged`: legal but a no-op, no history. */
 export type Outcome = "changed" | "unchanged" | "refused";
@@ -17,7 +17,7 @@ interface Step {
 
 /**
  * One play-through of a level: player actions with unlimited undo/redo (GDD R8).
- * Every change is a snapshot pair, so reset and (later) moving a bag with its contents undo the same way.
+ * Every change is a snapshot pair, so reset and moving a bag with its contents undo the same way.
  */
 export class Session {
   readonly puzzle: Puzzle;
@@ -29,7 +29,7 @@ export class Session {
     this.puzzle = puzzle;
   }
 
-  /** Player actions that changed the state: place, back to tray, rotate. Undo, redo and reset do not count. */
+  /** Player actions that changed the state: put, back to tray, rotate. Undo, redo and reset do not count. */
   get moves(): number {
     return this.moveCount;
   }
@@ -40,19 +40,21 @@ export class Session {
     return this.undone.length > 0;
   }
 
-  place(idx: number, x: number, y: number, rot: Rot): Outcome {
-    if (!this.puzzle.canPlace(idx, x, y, rot)) return "refused";
-    return this.act(idx, { where: "board", x, y, rot });
+  /** Put an item on the board or on a container's inner grid, in the host's frame (docs/features/nesting.md N3). */
+  put(idx: number, to: Spot): Outcome {
+    return this.move(idx, to);
   }
 
+  /** To the tray with everything inside, keeping the turn it had on screen (N5, N11). */
   toTray(idx: number): Outcome {
-    return this.act(idx, { where: "tray", rot: this.puzzle.get(idx).loc.rot });
+    return this.move(idx, { where: "tray", rot: this.puzzle.worldRot(idx) });
   }
 
+  /** A quarter turn clockwise: in the tray in place, on a grid with kicks. Contents turn along (N9). */
   rotate(idx: number): Outcome {
-    const it = this.puzzle.get(idx);
-    if (it.def.noRotate) return "refused";
-    const to = it.loc.where === "tray" ? { where: "tray" as const, rot: nextRot(it.loc.rot) } : this.turnOnBoard(idx, it.loc);
+    const loc = this.puzzle.get(idx).loc;
+    const tries: Loc[] = loc.where === "tray" ? [{ where: "tray", rot: nextRot(loc.rot) }] : this.turns(idx, loc);
+    const to = tries.find((t) => this.puzzle.canPut(idx, t));
     return to ? this.act(idx, to) : "refused";
   }
 
@@ -68,18 +70,22 @@ export class Session {
     return this.travel(this.undone, this.done, "after");
   }
 
+  private move(idx: number, to: Loc): Outcome {
+    return this.puzzle.canPut(idx, to) ? this.act(idx, to) : "refused";
+  }
+
   /**
-   * Turn around the centre of the piece's frame. With an odd w−h the centre falls between cells: turns into an odd
-   * rotation round down, turns back into an even one round up, so four turns return to the same cells.
+   * Places to try for a turn on the board or inside a host, in KICKS order, around the centre of the piece's frame.
+   * With an odd w−h the centre falls between cells: turns into an odd rotation round down, turns back into an even one
+   * round up, so four turns return to the same cells.
    */
-  private turnOnBoard(idx: number, loc: Extract<Loc, { where: "board" }>): Loc | undefined {
+  private turns(idx: number, loc: Spot): Spot[] {
     const rot = nextRot(loc.rot);
     const { w, h } = bounds(this.puzzle.cellsAt(idx, loc.rot));
     const half = rot % 2 === 1 ? Math.floor : Math.ceil;
     const x = loc.x + half((w - h) / 2);
     const y = loc.y + half((h - w) / 2);
-    const kick = KICKS.find(([dx, dy]) => this.puzzle.canPlace(idx, x + dx, y + dy, rot));
-    return kick && { where: "board", x: x + kick[0], y: y + kick[1], rot };
+    return KICKS.map(([dx, dy]) => ({ ...loc, x: x + dx, y: y + dy, rot }));
   }
 
   private act(idx: number, to: Loc): Outcome {

@@ -211,6 +211,49 @@ describe("parseChapter: boundaries", () => {
   });
 });
 
+describe("parseChapter: items inside items (docs/features/nesting.md N13)", () => {
+  const p = "c9.levels[0].solution";
+  /** A 2×2 box filled by a bag; a bar and two dots fill the bag. Contents are listed before their host. */
+  const packed = () => ({
+    container: { kind: "box", w: 2, h: 2 },
+    items: ["bag", "bar2", "dot", "dot"],
+    solution: [
+      { i: 1, x: 0, y: 0, rot: 0, in: 0 },
+      { i: 2, x: 0, y: 1, rot: 0, in: 0 },
+      { i: 3, x: 1, y: 1, rot: 0, in: 0 },
+      { i: 0, x: 0, y: 0, rot: 0 },
+    ],
+  });
+  test("a placement may lie in another item; hosts go first whatever the order; free cells count the board only", () => {
+    expect(problemsOf(withLevel(packed()))).toEqual([]);
+    const l = parseChapter(withLevel(packed()), catalog).levels[0];
+    expect(l?.solution?.[0]).toEqual({ i: 1, x: 0, y: 0, rot: 0, in: 0 });
+    expect(l?.solution?.[3]).toEqual({ i: 0, x: 0, y: 0, rot: 0 });
+  });
+  test("`in` names another existing item", () => {
+    const sol = (host: unknown) => withLevel({ ...packed(), solution: [{ ...packed().solution[0], in: host }, ...packed().solution.slice(1)] });
+    expect(problemsOf(sol(9))).toContain(`${p}[0].in: no item 9`);
+    expect(problemsOf(sol(-1))).toContain(`${p}[0].in: no item -1`);
+    expect(problemsOf(sol(0.5))).toContain(`${p}[0].in: expected an integer`);
+  });
+  test("the host must hold the item: a plain item holds nothing, walls and other contents take room", () => {
+    const lvl = packed();
+    const inDot = withLevel({ ...lvl, solution: [{ i: 1, x: 0, y: 0, rot: 0, in: 2 }, ...lvl.solution.slice(1)] });
+    expect(problemsOf(inDot)).toContain(`${p}[0]: "bar2" cannot stand at 0,0 rot 0 in 2`);
+    const overlap = withLevel({ ...lvl, solution: [lvl.solution[0], { ...lvl.solution[1], y: 0 }, ...lvl.solution.slice(2)] });
+    expect(problemsOf(overlap)).toContain(`${p}[1]: "dot" cannot stand at 0,0 rot 0 in 0`);
+  });
+  test("a loop of hosts is reported once per placement in it", () => {
+    const loop = { container: { kind: "box", w: 2, h: 2 }, items: ["bag", "bag"],
+      solution: [{ i: 0, x: 0, y: 0, rot: 0, in: 1 }, { i: 1, x: 0, y: 0, rot: 0, in: 0 }] };
+    const problems = problemsOf(withLevel(loop));
+    expect(problems).toContain(`${p}[0]: lies in a loop of hosts`);
+    expect(problems).toContain(`${p}[1]: lies in a loop of hosts`);
+    const self = { ...loop, items: ["bag"], container: { kind: "box", w: 2, h: 1 }, solution: [{ i: 0, x: 0, y: 0, rot: 0, in: 0 }] };
+    expect(problemsOf(withLevel(self))).toContain(`${p}[0]: lies in a loop of hosts`);
+  });
+});
+
 describe("LevelDataError", () => {
   test("lists every problem in the message", () => {
     try {
