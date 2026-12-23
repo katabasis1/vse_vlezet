@@ -39,8 +39,11 @@ export interface GameEvents {
   "item:nest": { readonly idx: number; readonly host: number; readonly x: number; readonly y: number; readonly rot: Rot };
   /** The bag `idx` would not take `item` (no room, or a rule says no): the bag wobbles (nest-ui.md U10). */
   "bag:refuse": { readonly idx: number; readonly item: number };
-  /** The player tapped the bag `idx`: it opens over the board (nest-ui.md U1, U7, U13; systems/opened). */
-  "bag:open": { readonly idx: number };
+  /**
+   * The player tapped the bag `idx`: it opens over the board (nest-ui.md U1, U7, U13; systems/opened). x, y: where the
+   * finger let go, px: the tap's ring spreads there (docs/vfx/bag-open «Тап», systems/tap).
+   */
+  "bag:open": { readonly idx: number; readonly x: number; readonly y: number };
   /** `why`: miss = dropped where it does not fit (shake first), full = a bag refused it (shake first), tray = dropped
    * over the tray, cancel = interrupted. */
   "item:return": { readonly idx: number; readonly why: ReturnWhy };

@@ -155,16 +155,16 @@ describe("hand: a tap on a bag opens it (D-033, nest-ui.md U1)", () => {
     const { session, hand, log, puzzle } = setup();
     session.put(0, BOOT_ON_BOARD);
     tap(hand, { x: px(0.5), y: px(0.5) });
-    expect(log).toEqual([["bag:open", { idx: 0 }]]);
+    expect(log).toEqual([["bag:open", { idx: 0, x: px(0.5), y: px(0.5) }]]);
     expect(puzzle.get(0).loc).toEqual(BOOT_ON_BOARD);
     expect(hand.state(0).kind).toBe("idle");
     expect(session.moves).toBe(1);
   });
 
-  test("a bag in the tray opens too", () => {
+  test("a bag in the tray opens too; bag:open says where the finger let go (the tap's ring, docs/vfx/bag-open «Тап»)", () => {
     const { hand, log } = setup();
     tap(hand, { x: px(1.5), y: px(4) });
-    expect(log).toEqual([["bag:open", { idx: 0 }]]);
+    expect(log).toEqual([["bag:open", { idx: 0, x: px(1.5), y: px(4) }]]);
   });
 
   test("the right button or the wheel still turn a bag (U1)", () => {

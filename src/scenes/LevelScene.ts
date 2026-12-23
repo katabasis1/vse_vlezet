@@ -23,6 +23,7 @@ import { type OpenGrid, openGridOf } from "../systems/open-grid";
 import { dimEdge, restRect } from "../systems/open-view";
 import { Opened } from "../systems/opened";
 import { wellLook } from "../systems/well";
+import { aged, ringAt, squash, type Tapped } from "../systems/tap";
 import type { PauseReason, PlayState } from "../systems/play";
 import { boxRect, trayPanel } from "../systems/box";
 import { type ScreenLayout, screenLayout } from "../systems/hud";
@@ -43,6 +44,7 @@ import { hideHtmlLoader } from "../view/loader";
 import { type Dim, gridKey, LAYER, layerDepth, OpenView } from "../view/OpenView";
 import { showResult } from "../view/ResultView";
 import { SCREEN_CHANGED, screenNow } from "../view/screen";
+import { TapRing } from "../view/TapRing";
 
 const catalog = new Catalog(ITEMS);
 const chapter = parseChapter(c1, catalog);
@@ -79,6 +81,9 @@ export class LevelScene extends Phaser.Scene {
   private layers = new Map<number, OpenView>();
   /** Items in draw order, the last picked last (DEPTH: their rank in a range). */
   private ranks: number[] = [];
+  /** The last tap on a bag while it plays: the bag squashes, the ring spreads (docs/vfx/bag-open «Тап», systems/tap). */
+  private tap: Tapped | undefined;
+  private tapRing!: TapRing;
   /** The size the item in hand is drawn at: 1, or the open grid's scale over a bag (Hand.handScale, U8). */
   private heldSize = 1;
   private result: GameEvents["level:complete"] | undefined;
@@ -119,6 +124,7 @@ export class LevelScene extends Phaser.Scene {
     this.bus = new EventBus();
     this.spec = screenNow();
     this.ranks = this.session.puzzle.items.map((it) => it.idx);
+    this.tap = undefined;
     // Before the scene listens: after undo the stray bags close first, then the items snap (U12).
     this.opened = new Opened(this.session.puzzle);
     this.opened.listen(this.bus);
@@ -127,8 +133,10 @@ export class LevelScene extends Phaser.Scene {
     this.systems = new Systems();
     this.systems.add({ name: "hand-clock", phase: "input", update: () => this.hand.tick(now()) });
     this.systems.add({ name: "open-clock", phase: "logic", update: (dt) => this.tickOpen(dt) });
+    this.systems.add({ name: "tap-clock", phase: "logic", update: (dt) => this.tickTap(dt) });
     this.systems.add({ name: "open-render", phase: "view", update: () => this.renderOpen() });
     this.systems.add({ name: "item-render", phase: "view", update: () => this.world.query(View).forEach((e) => this.renderEntity(e)) });
+    this.systems.add({ name: "tap-render", phase: "view", update: () => this.renderTap() });
     this.addTutor();
     this.build();
     this.listen();
@@ -188,6 +196,7 @@ export class LevelScene extends Phaser.Scene {
     const puzzle = this.session.puzzle;
     this.ghost = new GhostView(this, this.layout.board);
     this.layers = new Map();
+    this.tapRing = new TapRing(this);
     this.world = new World();
     this.views = puzzle.items.map((it) => this.spawnItem(it.idx));
     this.coachView = this.tutor && this.coachViewFor(this.tutor.lesson.idx);
@@ -240,9 +249,13 @@ export class LevelScene extends Phaser.Scene {
     this.relayout();
   }
 
-  /** Resize: let every finger go, redraw for the new size, finish every animation the hand waits for. Open bags stay (U15). */
+  /**
+   * Resize: let every finger go, redraw for the new size, finish every animation the hand waits for. Open bags stay (U15);
+   * a tap still playing ends: its point was on the old screen.
+   */
   private relayout(): void {
     this.pointers.cancel();
+    this.tap = undefined;
     this.teardown();
     this.build();
     for (const view of this.views) this.hand.tweenEnd(view.idx);
@@ -269,6 +282,7 @@ export class LevelScene extends Phaser.Scene {
     bus.on("item:drop", (e) => this.onDrop(e.idx));
     bus.on("item:nest", (e) => this.onNest(e.idx, e.host));
     bus.on("bag:refuse", (e) => this.deny(this.viewOf(e.idx), () => undefined));
+    bus.on("bag:open", (e) => (this.tap = { idx: e.idx, x: e.x, y: e.y, ms: 0 }));
     bus.on("item:return", (e) => this.onReturn(e.idx, e.why));
     bus.on("item:rotate", (e) => this.onRotate(e.idx, e.ok));
     bus.on("history:undo", () => this.snapAll());
@@ -507,6 +521,21 @@ export class LevelScene extends Phaser.Scene {
     if (!this.play.paused) this.opened.tick(dtMs);
   }
 
+  /** The tap plays on the same clock as the bag it opens: a pause stops both. */
+  private tickTap(dtMs: number): void {
+    if (!this.play.paused) this.tap = aged(this.tap, dtMs);
+  }
+
+  /** The ring of the tap playing, round the point where the finger let go. */
+  private renderTap(): void {
+    this.tapRing.draw(ringAt(this.tap, this.layout.board.cellPx));
+  }
+
+  /** The tapped bag is squashed while its tap plays (docs/vfx/bag-open «Тап»); any other item is whole. */
+  private squashOf(idx: number): number {
+    return this.tap?.idx === idx ? squash(this.tap.ms) : 1;
+  }
+
   /**
    * The open bags as Opened says this frame, bottom first, closing ones on top (U7, U13): a bag just opened gets its view
    * and its items come out onto its grid; a bag closed loses it and its items go back into it.
@@ -573,8 +602,9 @@ export class LevelScene extends Phaser.Scene {
     const depth = this.depthBase(v.idx, layer) + this.rankOf(v.idx);
     if (v.root.depth !== depth) v.root.setDepth(depth);
     const pose = this.poseNow(v);
-    if (layer) this.renderOn(v, pose, layer);
-    else v.render(pose);
+    const press = this.squashOf(v.idx);
+    if (layer) this.renderOn(v, pose, layer, press);
+    else v.render(pose, press);
     this.renderMinis(v);
   }
 
@@ -595,10 +625,10 @@ export class LevelScene extends Phaser.Scene {
     return this.moving(idx) ? DEPTH.lifted : DEPTH.items;
   }
 
-  /** On a growing or shrinking grid: moved and scaled with it. */
-  private renderOn(v: ItemView, pose: Pose, layer: OpenView): void {
+  /** On a growing or shrinking grid: moved and scaled with it; `press` squashes a tapped bag on it (U13). */
+  private renderOn(v: ItemView, pose: Pose, layer: OpenView, press: number): void {
     const at = layer.place(pose);
-    v.render({ ...pose, x: at.x, y: at.y }, at.scale);
+    v.render({ ...pose, x: at.x, y: at.y }, at.scale * press);
   }
 
   private rankOf(idx: number): number {

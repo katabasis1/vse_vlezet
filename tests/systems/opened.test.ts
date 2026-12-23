@@ -151,8 +151,8 @@ describe("open bags: a stack (nest-ui.md U13, U14)", () => {
       throw e;
     });
     o.listen(bus);
-    bus.emit("bag:open", { idx: BAG });
-    bus.emit("bag:open", { idx: CASE });
+    bus.emit("bag:open", { idx: BAG, x: 0, y: 0 });
+    bus.emit("bag:open", { idx: CASE, x: 0, y: 0 });
     o.tick(200);
     bus.emit("level:complete", { levelId: "t", stars: 2, hintsUsed: 0, gift: false, ms: 1, moves: 3 });
     expect(o.top).toBeUndefined();

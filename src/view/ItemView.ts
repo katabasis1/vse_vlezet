@@ -73,7 +73,10 @@ export class ItemView {
     this.render(start);
   }
 
-  /** `grow`: the scale of the open grid it lies on, while that grid grows or shrinks (OpenView.place); else 1. */
+  /**
+   * `grow`: the scale of the open grid it lies on, while that grid grows or shrinks (OpenView.place), times the squash
+   * of a tapped bag (systems/tap); else 1.
+   */
   render(pose: Pose, grow = 1): void {
     const a = this.anim;
     this.root.setPosition(pose.x + a.shakeX, pose.y).setScale(a.scaleX * a.size * grow, a.scaleY * a.size * grow);

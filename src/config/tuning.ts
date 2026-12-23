@@ -385,6 +385,32 @@ export const NESTUI = {
    * them too. STARTING. Test: the S2.2h2d storyboard at 2× zoom shows no steps. Fail (steps seen) → 8.
    */
   softSteps: 6,
+  /*
+   * The tap on a bag (docs/vfx/bag-open «Тап», target_tap-peak.png and target_tap-ring.png): the bag squashes, a cream
+   * ring with a warm glow spreads under the finger, the grid starts to grow at once. Board cells unless said otherwise.
+   * STARTING, measured on the targets. Test for all: S2.2h2d, a storyboard frame at 50 ms next to target_tap-peak.png,
+   * in grey too (row «Чтение в сером»); nest-ui.md §6 on a phone, "did the bag answer the tap?" 4 of 5 yes.
+   */
+  /** The ring lives this long, ms (row «Движение»). Fail ("lingers", the grid is open and the ring is still there) → 200. */
+  tapRingMs: 250,
+  /** Its radius grows from this… (row «Радиус на пике»: 0.32 at 50 ms, as in the target). Fail ("a dot") → 0.25. */
+  tapRingFrom: 0.2,
+  /** …to this, cubic.out. Fail ("too big", spills off a 1-cell bag) → 0.4. */
+  tapRingTo: 0.45,
+  /** Its line (row «Линия»: 5 px at a cell of 171), COLORS.icon. Fail ("not seen" on 360×640) → 0.045. */
+  tapRingLine: 0.03,
+  /** Warm glow inside the line, share of the radius (row «Свечение»). Fail ("a blot") → 0.2. */
+  tapGlowIn: 0.3,
+  /** Warm glow outside the line, share of the radius (row «Свечение»). Same fail → 0.12. */
+  tapGlowOut: 0.2,
+  /** The glow at the line, COLORS.tapGlow; it falls to 0 at its edges as the square, in softSteps bands. Fail ("not seen") → 1. */
+  tapGlowAlpha: 0.8,
+  /** The bag squashes to this in the frame of the tap (row «Сжатие»). Fail ("did not feel it") → 0.9; ("jumps") → 0.97. */
+  tapSquash: 0.94,
+  /** Squashing takes this, sine.out, ms (row «Движение»). Fail ("late") → 33, one frame less. */
+  tapSquashMs: 50,
+  /** Back to whole in this, cubic.out, ms (row «Движение»). Fail ("rubbery") → 70. */
+  tapBackMs: 100,
 } as const;
 
 /** Colours of a well's walls (docs/vfx/bag-open, row «Колодец сумки»). */
@@ -471,6 +497,8 @@ export const COLORS = {
   buttonNext: 0x7cc6a4,
   buttonHint: 0x63ac93,
   icon: 0xfff1d6,
+  /** Warm glow around the tap's ring (docs/vfx/bag-open «Свечение»): halfway between `icon` and PALETTE.sunflower. */
+  tapGlow: 0xfad484,
   /** Earned star = sunflower; a missed one is an empty outline. */
   star: 0xf5b731,
   /** Dim behind the result card: outline colour at this alpha. STARTING. Test: result screen readable on the 270-px sheet. */

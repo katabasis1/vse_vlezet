@@ -241,7 +241,7 @@ export class Hand {
         this.held = undefined;
         return this.bus.emit("item:return", { idx, why });
       case "open":
-        return this.bus.emit("bag:open", { idx });
+        return this.bus.emit("bag:open", { idx, ...this.finger });
     }
   }
 

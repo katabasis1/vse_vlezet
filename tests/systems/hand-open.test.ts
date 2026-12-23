@@ -127,7 +127,7 @@ describe("hand in the open view: what is under the finger (U7, U8)", () => {
     const { hand, log, opened } = setup();
     opened.open(BAG);
     tap(hand, onGrid(0, 1));
-    expect(log).toEqual([["bag:open", { idx: BOOT }]]);
+    expect(log).toEqual([["bag:open", { idx: BOOT, ...onGrid(0, 1) }]]);
     expect(opened.top).toBe(BOOT);
   });
 

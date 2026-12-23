@@ -36,6 +36,11 @@ describe("engine colours (ART_BIBLE §4)", () => {
   test("a button stands out on the floor by its outline, whatever its fill (teal on wood is 1.1:1)", () => {
     expect(contrastRatio(COLORS.outline, COLORS.floor)).toBeGreaterThanOrEqual(WCAG_NON_TEXT);
   });
+  test("the tap's glow is halfway between the cream icon and sunflower (docs/vfx/bag-open «Свечение»)", () => {
+    const channels = (c: number) => [c >> 16, (c >> 8) & 0xff, c & 0xff];
+    const [icon, sun, glow] = [COLORS.icon, PALETTE.sunflower, COLORS.tapGlow].map(channels);
+    glow?.forEach((g, i) => expect(Math.abs(g - ((icon?.[i] ?? 0) + (sun?.[i] ?? 0)) / 2)).toBeLessThanOrEqual(0.5));
+  });
 });
 
 describe("palette copy (ART_BIBLE §3)", () => {
